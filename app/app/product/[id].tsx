@@ -67,6 +67,7 @@ export default function ProductPage() {
                 {product.farm.isDemo ? <View style={{ marginBottom: 10 }}><Pill small cream label="sample farm" /></View> : null}
                 <Cap muted>{product.farm.name.toLowerCase()} · {product.farm.city.toLowerCase()}</Cap>
                 <Text style={title}>{product.name}</Text>
+                {product.farmPickupOnly ? <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.ink, marginTop: 8 }}>farm pickup only. this one stays at the farm.</Text> : null}
                 {product.dek ? <Text style={dek}>{product.dek}</Text> : null}
                 <Text style={{ marginTop: 16, fontFamily: 'Inter', fontSize: 18, fontWeight: '600', color: colors.navy }}>
                   {dollars(price, 'auto')}

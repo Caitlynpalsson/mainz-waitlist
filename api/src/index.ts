@@ -7,6 +7,24 @@ import { shopperCanSeeProduct, udafType } from './review';
 import { FARM_CUT_LINE, shopFlagsForUdafCheck, shopperHero } from './listing';
 import { deliveryFeeOnPlace, parseAddress } from './delivery';
 import { digitsZip, orderPickupOptions, parseFulfillment, pickupChoiceLabel, pickupDayLabel, pickupTownLine, shortTown } from './fulfillment';
+import {
+  anyOn,
+  chooseMethod,
+  coolerNote,
+  cutoffLine,
+  emptyHandoff,
+  enabledMethods,
+  flagsFor,
+  handoffKind,
+  handoffPill,
+  isHandoffId,
+  legacyHandoff,
+  methodInstructions,
+  methodWhen,
+  parseHandoff,
+  shopperLine,
+  type HandoffId,
+} from './handoff';
 import { groupPackDays, packItemLine, type PackBag } from './pack';
 import { chooseOrderRoute, closeDueRuns, ensureRun, lookupRoute, orderRouteSummary, weekdayForFarmStops } from './deliveryStore';
 import { PHOTO_RULES, assessPhoto, decodeJpegDataUrl, jpegSize } from './photoQuality';
@@ -88,6 +106,8 @@ type FarmRow = {
   fulfillment_pref: string;
   link: string;
   stripe_account_id: string | null;
+  fulfillment_options?: string;
+  order_cutoff?: string;
   created_at: string;
   reviewed_at: string | null;
 };
@@ -118,6 +138,12 @@ type ProductJoin = {
   delivery_summary: string;
   windows_json: string;
   stripe_account_id: string | null;
+  farm_pickup_only?: number;
+  fulfillment_options?: string;
+  order_cutoff?: string;
+  pickup_address?: string;
+  pickup_line?: string;
+  pickup_spot?: string;
   category?: string;
   in_season?: number;
   farm_city?: string;
@@ -468,6 +494,7 @@ async function productDetail(env: Env, id: number): Promise<Response> {
         deliverySummary: product.delivery_summary,
         windows,
         isDemo: !!product.is_demo,
+        farmPickupOnly: Number(product.farm_pickup_only) === 1,
       },
     },
     more: more.results.map(productCard),
@@ -519,7 +546,7 @@ async function catalog(env: Env, url: URL): Promise<Response> {
 
 type CartBody = {
   items?: { productId?: number; optionId?: number | null; qty?: number }[];
-  groups?: { farmId?: number; fulfillment?: string; windowLabel?: string }[];
+  groups?: { farmId?: number; fulfillment?: string; windowLabel?: string; method?: string }[];
   customer?: { name?: string; email?: string; phone?: string };
   address?: { line1?: string; cityZip?: string };
   returnOrigin?: string;
@@ -565,12 +592,14 @@ async function placeOrder(env: Env, body: CartBody): Promise<Response> {
     const sub = await env.DB.prepare(
       `INSERT INTO order_farms (
         order_id, farm_id, fulfillment, window_label, merchandise_cents, delivery_fee_cents,
-        platform_fee_cents, farm_transfer_cents, stripe_account_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        platform_fee_cents, farm_transfer_cents, stripe_account_id, method, method_note
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       orderId, group.farmId, group.fulfillment, group.windowLabel,
       group.merchandiseCents, group.deliveryFeeCents, group.platformFeeCents, group.farmTransferCents,
       farm?.stripe_account_id || null,
+      resolved.handoffMeta.get(group.farmId)?.method || '',
+      [resolved.handoffMeta.get(group.farmId)?.note, resolved.handoffMeta.get(group.farmId)?.cooler].filter(Boolean).join(' '),
     ).run();
     for (const line of group.lines) {
       await env.DB.prepare(
@@ -673,6 +702,8 @@ async function orderDetail(env: Env, publicId: string, paymentIntentId = ''): Pr
       farmCity: group.farm_city,
       fulfillment: group.fulfillment,
       windowLabel: group.window_label,
+      method: group.method || '',
+      methodNote: group.method_note || '',
       merchandiseCents: group.merchandise_cents,
       deliveryFeeCents: group.delivery_fee_cents,
       platformFeeCents: group.platform_fee_cents,
@@ -783,11 +814,11 @@ async function farmOrders(env: Env, farm: FarmRow): Promise<Response> {
 
 async function farmPack(env: Env, farm: FarmRow): Promise<Response> {
   const rows = await env.DB.prepare(
-    `SELECT ofm.id, ofm.fulfillment, ofm.window_label, ofm.packed, o.customer_name, o.created_at
+    `SELECT ofm.id, ofm.fulfillment, ofm.window_label, ofm.method, ofm.packed, o.customer_name, o.created_at
      FROM order_farms ofm JOIN orders o ON o.id = ofm.order_id
      WHERE ofm.farm_id = ? AND o.payment_status = 'paid_test'
      ORDER BY ofm.id DESC LIMIT 80`,
-  ).bind(farm.id).all<{ id: number; fulfillment: string; window_label: string; packed: number; customer_name: string; created_at: string }>();
+  ).bind(farm.id).all<{ id: number; fulfillment: string; window_label: string; method: string; packed: number; customer_name: string; created_at: string }>();
   const ids = rows.results.map((row) => Number(row.id));
   const itemMap = new Map<number, { qty: number; name: string }[]>();
   if (ids.length) {
@@ -804,7 +835,7 @@ async function farmPack(env: Env, farm: FarmRow): Promise<Response> {
   const bags: PackBag[] = rows.results.map((row) => ({
     id: Number(row.id),
     shopper: (row.customer_name || 'shopper').trim().toLowerCase() || 'shopper',
-    fulfillment: row.fulfillment || 'pickup',
+    fulfillment: row.method && isHandoffId(row.method) ? handoffPill(row.method) : (row.fulfillment === 'delivery' ? 'delivery' : 'farm stand'),
     windowLabel: (row.window_label || '').trim().toLowerCase(),
     packed: Number(row.packed) === 1,
     items: packItemLine(itemMap.get(Number(row.id)) || []),
@@ -834,20 +865,38 @@ async function farmDesk(request: Request, env: Env, method: string, path: string
   }
   if (method === 'PATCH' && path === '/api/farm/me') {
     const body = await readJson<Record<string, unknown>>(request);
-    const offersPickup = body.offersPickup === undefined ? farm.offers_pickup : (body.offersPickup ? 1 : 0);
-    const offersDelivery = body.offersDelivery === undefined ? farm.offers_delivery : (body.offersDelivery ? 1 : 0);
+    let offersPickup = body.offersPickup === undefined ? farm.offers_pickup : (body.offersPickup ? 1 : 0);
+    let offersDelivery = body.offersDelivery === undefined ? farm.offers_delivery : (body.offersDelivery ? 1 : 0);
+    let pickupSummary = body.pickupSummary === undefined ? farm.pickup_summary : clean(body.pickupSummary, 40);
+    let deliverySummary = body.deliverySummary === undefined ? farm.delivery_summary : clean(body.deliverySummary, 40);
+    let pickupAddress = body.pickupAddress === undefined ? farm.pickup_address : clean(body.pickupAddress, 160);
+    let fulfillmentOptions = farm.fulfillment_options || '';
+    let orderCutoff = body.orderCutoff === undefined ? (farm.order_cutoff || '') : clean(body.orderCutoff, 80);
+    if (body.handoffs && typeof body.handoffs === 'object') {
+      const handoff = parseHandoff(body.handoffs, emptyHandoff());
+      if (!anyOn(handoff)) throw new HttpError('turn on at least one way for shoppers to get the food.');
+      const flags = flagsFor(handoff);
+      offersPickup = flags.offersPickup;
+      offersDelivery = flags.offersDelivery;
+      pickupSummary = handoff.farm_stand.hours || handoff.self_serve.spot || handoff.market_hub.hours || pickupSummary;
+      deliverySummary = [handoff.home_delivery.day, handoff.home_delivery.window].filter(Boolean).join(' ') || deliverySummary;
+      if (handoff.farm_stand.address) pickupAddress = handoff.farm_stand.address;
+      fulfillmentOptions = JSON.stringify(handoff);
+    }
     if (!offersPickup && !offersDelivery) throw new HttpError('choose pickup, delivery, or both.');
     await env.DB.prepare(
-      `UPDATE farms SET offers_pickup = ?, offers_delivery = ?, pickup_summary = ?, delivery_summary = ?, bio = ?, pickup_spot = ?, pickup_address = ?, pickup_line = ? WHERE id = ?`,
+      `UPDATE farms SET offers_pickup = ?, offers_delivery = ?, pickup_summary = ?, delivery_summary = ?, bio = ?, pickup_spot = ?, pickup_address = ?, pickup_line = ?, fulfillment_options = ?, order_cutoff = ? WHERE id = ?`,
     ).bind(
       offersPickup,
       offersDelivery,
-      body.pickupSummary === undefined ? farm.pickup_summary : clean(body.pickupSummary, 40),
-      body.deliverySummary === undefined ? farm.delivery_summary : clean(body.deliverySummary, 40),
+      pickupSummary,
+      deliverySummary,
       body.bio === undefined ? farm.bio : clean(body.bio, 400),
       body.pickupSpot === undefined ? farm.pickup_spot : clean(body.pickupSpot, 400),
-      body.pickupAddress === undefined ? farm.pickup_address : clean(body.pickupAddress, 160),
+      pickupAddress,
       body.pickupLine === undefined ? (farm.pickup_line || '') : clean(body.pickupLine, 120),
+      fulfillmentOptions,
+      orderCutoff,
       farm.id,
     ).run();
     const next = await mustFarm(env, farm.id);
@@ -933,8 +982,9 @@ async function editProduct(env: Env, farm: FarmRow, productId: number, body: Rec
     throw new HttpError('this needs a udaf check. it stays off until the main course verifies the document and turns it on.');
   }
   const active = body.active === undefined ? product.active : (body.active ? 1 : 0);
+  const farmPickupOnly = body.farmPickupOnly === undefined ? Number(product.farm_pickup_only) || 0 : (body.farmPickupOnly ? 1 : 0);
   await env.DB.prepare(
-    `UPDATE products SET price_cents = ?, stock_qty = ?, active = ?, headline = ?, note = ?, dek = ?, unit = ?, grown_note = ? WHERE id = ?`,
+    `UPDATE products SET price_cents = ?, stock_qty = ?, active = ?, headline = ?, note = ?, dek = ?, unit = ?, grown_note = ?, farm_pickup_only = ? WHERE id = ?`,
   ).bind(
     price, stock, active,
     body.headline === undefined ? product.headline : clean(body.headline, 80),
@@ -942,6 +992,7 @@ async function editProduct(env: Env, farm: FarmRow, productId: number, body: Rec
     body.dek === undefined ? product.dek : clean(body.dek, 140),
     body.unit === undefined ? product.unit : clean(body.unit, 24),
     body.grownNote === undefined ? product.grown_note : clean(body.grownNote, 80),
+    farmPickupOnly,
     productId,
   ).run();
   if (body.priceCents !== undefined) {
@@ -999,6 +1050,8 @@ async function resolveCart(env: Env, body: CartBody) {
             c.name AS food_name, c.photo_key,
             f.name AS farm_name, f.slug AS farm_slug, f.city, f.status, f.active AS farm_active,
             f.offers_pickup, f.offers_delivery, f.pickup_summary, f.delivery_summary, f.windows_json, f.stripe_account_id,
+            f.fulfillment_options, f.order_cutoff, f.pickup_address, f.pickup_line, f.pickup_spot,
+            p.farm_pickup_only,
             (SELECT ph.photo_key FROM product_photos ph WHERE ph.product_id = p.id ORDER BY ph.sort_order, ph.id LIMIT 1) AS photo
      FROM products p
      JOIN farms f ON f.id = p.farm_id
@@ -1083,6 +1136,17 @@ async function resolveCart(env: Env, body: CartBody) {
   const farms = new Map<number, ProductJoin>();
   const shopperZip = digitsZip(parseAddress(body.address?.line1 || '', body.address?.cityZip || '').zip);
   const rankedByFarm = new Map<number, ReturnType<typeof parseFulfillment>['options']>();
+  const handoffMeta = new Map<number, {
+    method: HandoffId;
+    when: string;
+    note: string;
+    publicNote: string;
+    cooler: string;
+    cutoff: string;
+    feeCents: number | null;
+    minimumCents: number | null;
+    methods: { id: HandoffId; label: string; when: string; instructions: string }[];
+  }>();
   const input = grouped.map((lines) => {
     const row = byId.get(lines[0].productId)!;
     farms.set(row.farm_id, row);
@@ -1091,16 +1155,21 @@ async function resolveCart(env: Env, body: CartBody) {
     const ordered = orderPickupOptions(farmPickup, shopperZip);
     const shownOptions = ordered.length ? ordered : farmPickup;
     if (shownOptions.length) rankedByFarm.set(row.farm_id, shownOptions);
-    let fulfillment: Fulfillment;
-    if (ask?.fulfillment === 'pickup' || ask?.fulfillment === 'delivery') fulfillment = ask.fulfillment;
-    else if (shownOptions.length) fulfillment = 'pickup';
-    else if (row.offers_delivery) fulfillment = 'delivery';
-    else if (row.offers_pickup) fulfillment = 'pickup';
-    else throw new HttpError(`${row.farm_name} is not selling right now.`);
-    const askedDelivery = fulfillment === 'delivery';
-    if (fulfillment === 'delivery' && !route?.matched && (row.offers_pickup || shownOptions.length)) fulfillment = 'pickup';
+    const handoff = parseHandoff(row.fulfillment_options || '', legacyHandoff(row));
+    const restricted = lines.some((line) => Number(byId.get(line.productId)?.farm_pickup_only) === 1);
+    let askedFulfillment = ask?.fulfillment === 'pickup' || ask?.fulfillment === 'delivery' ? ask.fulfillment : '';
+    if (!askedFulfillment) askedFulfillment = shownOptions.length ? 'pickup' : row.offers_delivery ? 'delivery' : 'pickup';
+    if (askedFulfillment === 'delivery' && !route?.matched && (row.offers_pickup || shownOptions.length) && ask?.method !== 'home_delivery') {
+      askedFulfillment = 'pickup';
+    }
+    const picked = chooseMethod({ handoff, asked: ask?.method, fulfillment: askedFulfillment, restricted });
+    if ('error' in picked) throw new HttpError(picked.error);
+    let fulfillment: Fulfillment = handoffKind(picked.id);
+    const askedDelivery = askedFulfillment === 'delivery' || fulfillment === 'delivery';
     if (fulfillment === 'delivery' && !route?.matched) throw new HttpError(route?.line || "we don't deliver there yet. pickup is ready when you are.");
-    if (fulfillment === 'pickup' && !row.offers_pickup && !shownOptions.length) throw new HttpError(`${row.farm_name} does not offer pickup.`);
+    if (fulfillment === 'pickup' && !row.offers_pickup && !shownOptions.length && !anyPickupMethod(handoff)) {
+      throw new HttpError(`${row.farm_name} does not offer pickup.`);
+    }
     const windows = parseWindows(row.windows_json);
     const pickupSlots = shownOptions.length
       ? shownOptions.map((option) => ({ day: option.schedule, label: pickupChoiceLabel(option) }))
@@ -1117,12 +1186,51 @@ async function resolveCart(env: Env, body: CartBody) {
       windowLabel = requestedLabel.slice(0, 80);
     } else if (!switchedToPickup && requestedLabel && fulfillment === 'pickup' && !choices.length) {
       windowLabel = requestedLabel.slice(0, 80);
-    } else if (!switchedToPickup && requestedLabel && fulfillment === 'pickup' && choices.length) {
+    } else if (!switchedToPickup && requestedLabel && fulfillment === 'pickup' && choices.length && picked.id === 'farm_stand' && shownOptions.length) {
       throw new HttpError(`that window is not open at ${row.farm_name}.`);
     }
+    const routeLabel = fulfillment === 'delivery' ? windowLabel : '';
+    const when = methodWhen(picked.id, handoff, routeLabel) || windowLabel;
+    windowLabel = when.slice(0, 80);
+    const names = lines.map((line) => line.name);
+    const open = enabledMethods(handoff, restricted);
+    handoffMeta.set(row.farm_id, {
+      method: picked.id,
+      when: windowLabel,
+      note: methodInstructions(picked.id, handoff, true),
+      publicNote: methodInstructions(picked.id, handoff, false),
+      cooler: coolerNote(picked.id, handoff, names),
+      cutoff: cutoffLine(row.order_cutoff || ''),
+      feeCents: picked.id === 'home_delivery' ? handoff.home_delivery.feeCents : null,
+      minimumCents: picked.id === 'home_delivery' ? handoff.home_delivery.minimumCents : null,
+      methods: open.map((id) => ({
+        id,
+        label: handoffPill(id),
+        when: methodWhen(id, handoff, id === 'home_delivery' ? (routeLabels[0] || '') : ''),
+        instructions: methodInstructions(id, handoff, false),
+      })),
+    });
     return { farmId: row.farm_id, fulfillment, windowLabel, lines };
   });
-  return { priced: priceGroups(input, readRates(env)), byId, farms, route, pickupByFarm, rankedByFarm };
+  const priced = priceGroups(input, readRates(env));
+  for (const group of priced.groups) {
+    const meta = handoffMeta.get(group.farmId);
+    if (!meta) continue;
+    if (meta.minimumCents && group.merchandiseCents < meta.minimumCents) {
+      throw new HttpError(`add a bit more for delivery. the minimum is $${(meta.minimumCents / 100).toFixed(2)}.`);
+    }
+    if (meta.feeCents != null && group.fulfillment === 'delivery') {
+      const delta = meta.feeCents - group.deliveryFeeCents;
+      group.deliveryFeeCents = meta.feeCents;
+      priced.deliveryFeeCents += delta;
+      priced.totalCents += delta;
+    }
+  }
+  return { priced, byId, farms, route, pickupByFarm, rankedByFarm, handoffMeta };
+}
+
+function anyPickupMethod(handoff: ReturnType<typeof parseHandoff>): boolean {
+  return handoff.farm_stand.on || handoff.self_serve.on || handoff.host_drop.on || handoff.market_hub.on || handoff.meetup.on;
 }
 
 function presentQuote(resolved: Awaited<ReturnType<typeof resolveCart>>) {
@@ -1137,6 +1245,12 @@ function presentQuote(resolved: Awaited<ReturnType<typeof resolveCart>>) {
         farmCity: row.city,
         fulfillment: group.fulfillment,
         windowLabel: group.windowLabel,
+        method: resolved.handoffMeta.get(group.farmId)?.method || '',
+        methodLabel: resolved.handoffMeta.get(group.farmId) ? shopperLine(resolved.handoffMeta.get(group.farmId)!.method, resolved.handoffMeta.get(group.farmId)!.when) : '',
+        instructions: resolved.handoffMeta.get(group.farmId)?.publicNote || '',
+        cooler: resolved.handoffMeta.get(group.farmId)?.cooler || '',
+        cutoff: resolved.handoffMeta.get(group.farmId)?.cutoff || '',
+        methods: resolved.handoffMeta.get(group.farmId)?.methods || [],
         offersPickup: !!row.offers_pickup,
         offersDelivery: !!row.offers_delivery,
         pickupSummary: row.pickup_summary,
@@ -1208,6 +1322,7 @@ async function shapeOwned(env: Env, product: Record<string, unknown>) {
     udafOn: !!product.udaf_on,
     udafLabel: product.needs_udaf ? 'needs UDAF check' : '',
     grownNote: product.grown_note,
+    farmPickupOnly: Number(product.farm_pickup_only) === 1,
     photo: photos.results[0]?.photo_key || product.photo_key,
     photos: photos.results.map((photo) => ({ role: photo.role, photo: photo.photo_key, isStock: !!photo.is_stock })),
     options: options.results,
@@ -1278,6 +1393,8 @@ function farmDetailCard(row: FarmRow, productCount: number, origin: LatLng | nul
     pickupSpot: row.pickup_spot,
     windows: parseWindows(row.windows_json),
     productCount,
+    handoffs: parseHandoff(row.fulfillment_options || '', legacyHandoff(row)),
+    orderCutoff: cutoffLine(row.order_cutoff || ''),
   };
 }
 
@@ -1289,6 +1406,7 @@ function privateFarm(row: FarmRow) {
     status: row.status,
     active: !!row.active,
     bankConnected: Number(flags.stripe_charges_enabled) === 1 && Number(flags.stripe_payouts_enabled) === 1,
+    orderCutoffRaw: row.order_cutoff || '',
   };
 }
 

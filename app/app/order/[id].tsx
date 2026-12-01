@@ -8,6 +8,7 @@ import { useApi } from '../../src/lib/useApi';
 import { useStore } from '../../src/lib/store';
 import { dollars } from '../../src/lib/money';
 import { deliveryFeeLabel } from '../../../api/src/delivery';
+import { handoffPill, isHandoffId } from '../../../api/src/handoff';
 import { colors, useLayout } from '../../src/theme';
 
 type Order = {
@@ -34,6 +35,8 @@ type Order = {
       farmCity: string;
       fulfillment: string;
       windowLabel: string;
+      method?: string;
+      methodNote?: string;
       lines: { name: string; optionLabel: string; qty: number; lineCents: number }[];
     }[];
   };
@@ -110,8 +113,9 @@ export default function OrderPage() {
               {order.groups.map((group) => (
                 <View key={group.farmName} style={{ marginTop: 28 }}>
                   <Text style={{ fontFamily: 'Inter', fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.gray }}>
-                    {group.farmName.toLowerCase()} · {group.fulfillment} {group.windowLabel}
+                    {group.farmName.toLowerCase()} · {group.method && isHandoffId(group.method) ? `${handoffPill(group.method)} ${group.windowLabel}` : `${group.fulfillment} ${group.windowLabel}`}
                   </Text>
+                  {group.methodNote ? <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 4 }}>{group.methodNote}</Text> : null}
                   {group.lines.map((line) => (
                     <View key={line.name + line.optionLabel} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10 }}>
                       <Text style={{ fontFamily: 'Inter', color: colors.navy }}>{line.qty} {line.name}{line.optionLabel ? ` · ${line.optionLabel}` : ''}</Text>

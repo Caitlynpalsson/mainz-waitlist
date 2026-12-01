@@ -15,6 +15,7 @@ import { photoSource } from '../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../src/components/miniSearch';
 import { searchProducts } from '../../../api/src/search';
 import { shareLine } from '../../src/lib/site';
+import { enabledMethods, methodInstructions } from '../../../api/src/handoff';
 import { colors, useLayout } from '../../src/theme';
 
 type Payload = { farm: FarmDetail; products: ProductCard[] };
@@ -106,6 +107,10 @@ export default function FarmPage() {
                     delivery={farm.pickupDays ? farm.deliveryDay : (farm.offersDelivery ? farm.deliverySummary : '')}
                   />
                 </View>
+                {farm.orderCutoff ? <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.ink, marginTop: 10 }}>{farm.orderCutoff}</Text> : null}
+                {farm.handoffs ? enabledMethods(farm.handoffs).map((id) => (
+                  <Text key={id} style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 6, textAlign: 'center' }}>{methodInstructions(id, farm.handoffs!, false)}</Text>
+                )) : null}
                 <View style={{ marginTop: 12 }}>
                   <Pill label={followed ? 'following' : 'follow'} on onPress={() => toggleFollow(farm.slug)} />
                 </View>

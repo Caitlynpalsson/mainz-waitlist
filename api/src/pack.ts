@@ -56,7 +56,7 @@ export function groupPackDays(bags: PackBag[], now = new Date()): PackDay[] {
     map.get(label)!.push(bag);
   }
   return order.map((label) => {
-    const rows = map.get(label)!;
+    const rows = map.get(label)!.slice().sort((a, b) => a.fulfillment.localeCompare(b.fulfillment) || a.id - b.id);
     const packed = rows.filter((row) => row.packed).length;
     return {
       label,
@@ -65,7 +65,7 @@ export function groupPackDays(bags: PackBag[], now = new Date()): PackDay[] {
       orders: rows.map((row) => ({
         id: row.id,
         shopper: row.shopper,
-        fulfillment: row.fulfillment === 'delivery' ? 'delivery' : 'pickup',
+        fulfillment: row.fulfillment,
         packed: row.packed,
         items: row.items,
       })),

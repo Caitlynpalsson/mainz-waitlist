@@ -12,7 +12,7 @@ import { colors, useLayout } from '../src/theme';
 
 const CHECKOUT_KEY = 'mainz.checkout';
 
-type SummaryRow = { line: string; name?: string; farm?: string; when?: string };
+type SummaryRow = { line: string; name?: string; farm?: string; when?: string; note?: string };
 
 type Saved = {
   orderId: string;
@@ -189,6 +189,7 @@ export default function CheckoutPage() {
             <View key={row.line} style={{ marginTop: 14 }}>
               <Text style={item}>{row.name || row.line}</Text>
               {row.farm || row.when ? <Text style={meta}>{[row.farm, row.when].filter(Boolean).join(' · ').toLowerCase()}</Text> : null}
+              {row.note ? <Text style={meta}>{row.note}</Text> : null}
             </View>
           ))}
           {saved && showFees ? (

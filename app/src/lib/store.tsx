@@ -28,7 +28,7 @@ export type CartLine = {
   stockQty: number;
 };
 
-export type FarmChoice = { fulfillment: Fulfillment; windowLabel: string };
+export type FarmChoice = { fulfillment: Fulfillment; windowLabel: string; method?: string };
 
 type State = {
   lines: CartLine[];
@@ -61,6 +61,7 @@ type Store = State & {
   setFulfillment: (farmId: number, fulfillment: Fulfillment) => void;
   setAllFulfillment: (fulfillment: Fulfillment) => void;
   setWindow: (farmId: number, windowLabel: string) => void;
+  setMethod: (farmId: number, method: string, fulfillment: Fulfillment, windowLabel: string) => void;
   setAddress: (address1: string, cityZip: string) => void;
   setCustomer: (customerName: string, customerEmail: string, customerPhone?: string) => void;
   clearLines: () => void;
@@ -150,6 +151,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           choices[String(line.farmId)] = { fulfillment, windowLabel: slots[0]?.label || '' };
         }
         return { ...current, choices };
+      });
+    },
+    setMethod: (farmId, method, fulfillment, windowLabel) => {
+      setState((current) => {
+        const prev = current.choices[String(farmId)] || { fulfillment, windowLabel };
+        return { ...current, choices: { ...current.choices, [String(farmId)]: { ...prev, method, fulfillment, windowLabel } } };
       });
     },
     setWindow: (farmId, windowLabel) => {

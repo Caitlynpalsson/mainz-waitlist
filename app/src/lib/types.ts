@@ -45,6 +45,8 @@ export type FarmCard = {
 };
 
 export type FarmDetail = FarmCard & {
+  handoffs?: import('../../../api/src/handoff').Handoff;
+  orderCutoff?: string;
   farmerNames: string;
   bio: string;
   about: string;
@@ -76,6 +78,7 @@ export type ProductDetail = {
   grownNote: string;
   pickedLabel: string;
   stockQty: number;
+  farmPickupOnly?: boolean;
   category: string;
   photos: ProductPhoto[];
   options: ProductOption[];
@@ -122,6 +125,12 @@ export type QuoteGroup = {
   farmCity: string;
   fulfillment: 'pickup' | 'delivery';
   windowLabel: string;
+  method?: string;
+  methodLabel?: string;
+  instructions?: string;
+  cooler?: string;
+  cutoff?: string;
+  methods?: { id: string; label: string; when: string; instructions: string }[];
   offersPickup: boolean;
   offersDelivery: boolean;
   pickupSummary: string;

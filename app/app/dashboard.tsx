@@ -12,6 +12,7 @@ import { udafType } from '../../api/src/review';
 import { farmGuideFacts } from '../../api/src/guide';
 import { SetupGuide } from '../src/components/SetupGuide';
 import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components/payFeed';
+import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handoff';
 import { colors, useLayout } from '../src/theme';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
@@ -28,6 +29,7 @@ type Owned = {
   unit: string;
   stockQty: number;
   active: boolean;
+  farmPickupOnly?: boolean;
   needsUdaf?: boolean;
   udafOn?: boolean;
   udafLabel?: string;
@@ -48,6 +50,8 @@ type Me = {
     city?: string;
     profilePhoto?: string;
     bankConnected?: boolean;
+    handoffs?: Handoff;
+    orderCutoffRaw?: string;
     windows: Windows;
   };
   products: Owned[];
@@ -70,6 +74,8 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<{ foods: string; keepCents: number; line: string; when?: string; status?: string }[]>([]);
   const [orderNote, setOrderNote] = useState('');
   const [packDays, setPackDays] = useState<PackDay[]>([]);
+  const [handoff, setHandoff] = useState<Handoff>(emptyHandoff());
+  const [cutoff, setCutoff] = useState('');
 
   useEffect(() => {
     const fromLink = typeof params.token === 'string' ? params.token : '';
@@ -98,6 +104,8 @@ export default function Dashboard() {
     api<Me>('/api/farm/me', { headers: { 'x-farm-token': token } })
       .then((data) => {
         setMe(data);
+        if (data.farm.handoffs) setHandoff(data.farm.handoffs);
+        setCutoff(data.farm.orderCutoffRaw || '');
         setError('');
       })
       .catch((err: Error) => {
@@ -114,6 +122,34 @@ export default function Dashboard() {
     }, 200);
     return () => clearTimeout(timer);
   }, [query]);
+
+  async function saveHandoff() {
+    setMessage('');
+    try {
+      await api('/api/farm/me', {
+        method: 'PATCH',
+        headers: { 'x-farm-token': token },
+        body: JSON.stringify({ handoffs: handoff, orderCutoff: cutoff }),
+      });
+      setMessage('saved.');
+      await refresh();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'could not save.');
+    }
+  }
+
+  async function setPickupOnly(product: Owned) {
+    try {
+      await api(`/api/farm/products/${product.id}`, {
+        method: 'PATCH',
+        headers: { 'x-farm-token': token },
+        body: JSON.stringify({ farmPickupOnly: !product.farmPickupOnly }),
+      });
+      await refresh();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'could not save.');
+    }
+  }
 
   async function togglePacked(order: PackOrder) {
     const nextPacked = !order.packed;
@@ -237,15 +273,49 @@ export default function Dashboard() {
                 </View>
               ) : null}
               <View style={{ width: '100%', marginTop: 28, alignItems: 'stretch' }}>
+                <Text style={packKicker}>how shoppers get it</Text>
+                <Text style={packMeta}>turn on one or more. details can wait.</Text>
+                {HANDOFF_ROWS.map((row) => {
+                  const on = handoff[row.id].on;
+                  return (
+                    <View key={row.id} style={{ marginTop: 12 }}>
+                      <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => setHandoff(toggleOn(handoff, row.id))}>
+                        <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: on ? colors.navy : colors.gray, textAlign: 'left' }}>{on ? 'on · ' : ''}{row.title}</Text>
+                      </Pressable>
+                      {on && row.id === 'home_delivery' ? (
+                        <Pressable onPress={() => setHandoff({ ...handoff, home_delivery: { ...handoff.home_delivery, cooler: !handoff.home_delivery.cooler } })}>
+                          <Text style={packMeta}>{handoff.home_delivery.cooler ? 'on · leave a cooler in a shady spot' : 'remind them to leave a cooler out'}</Text>
+                        </Pressable>
+                      ) : null}
+                      {on ? row.fields.map((field) => (
+                        <TextInput
+                          key={field.key}
+                          value={field.value(handoff)}
+                          onChangeText={(value) => setHandoff(setField(handoff, row.id, field.key, value))}
+                          placeholder={field.placeholder}
+                          placeholderTextColor={colors.gray}
+                          style={fieldInput}
+                        />
+                      )) : null}
+                    </View>
+                  );
+                })}
+                <TextInput value={cutoff} onChangeText={setCutoff} placeholder="order cutoff, like sun 6 pm" placeholderTextColor={colors.gray} style={fieldInput} />
+                <View style={{ marginTop: 12 }}>
+                  <PrimaryButton label="save ways" onPress={() => { void saveHandoff(); }} />
+                </View>
+              </View>
+              <View style={{ width: '100%', marginTop: 28, alignItems: 'stretch' }}>
                 <Text style={packKicker}>pack list</Text>
                 {packDays.length === 0 ? <PayEmpty text="no bags to pack yet." /> : null}
                 {packDays.map((day) => (
                   <View key={day.label} style={{ marginTop: 16 }}>
                     <Text style={packDay}>{day.label} · {day.bags} bag{day.bags === 1 ? '' : 's'}</Text>
                     <Text style={packMeta}>{day.packed} of {day.bags} packed</Text>
-                    {day.orders.map((order) => (
+                    {day.orders.map((order, index) => (
+                      <View key={order.id}>
+                      {index === 0 || day.orders[index - 1].fulfillment !== order.fulfillment ? <Text style={[packMeta, { marginTop: 8 }]}>{order.fulfillment}</Text> : null}
                       <Pressable
-                        key={order.id}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: order.packed }}
                         accessibilityLabel={`${order.packed ? 'packed' : 'not packed'}, ${order.shopper}, ${order.items}`}
@@ -263,6 +333,7 @@ export default function Dashboard() {
                           <Text style={packMeta}>{order.items || 'items coming'}</Text>
                         </View>
                       </Pressable>
+                      </View>
                     ))}
                   </View>
                 ))}
@@ -295,7 +366,7 @@ export default function Dashboard() {
               </Pressable>
               <Text nativeID="guide-products" style={[kicker, { marginTop: 48 }]}>your food</Text>
               {me.products.map((product) => (
-                <ProductEditor key={product.id} product={product} onSave={savePrice} onPhoto={replacePhoto} />
+                <ProductEditor key={product.id} product={product} onSave={savePrice} onPhoto={replacePhoto} onPickupOnly={setPickupOnly} />
               ))}
               <Text style={[kicker, { marginTop: 36 }]}>add a food</Text>
               <TextInput value={query} onChangeText={setQuery} placeholder="peaches, honey, eggs" placeholderTextColor={colors.gray} style={input} />
@@ -364,10 +435,12 @@ function ProductEditor({
   product,
   onSave,
   onPhoto,
+  onPickupOnly,
 }: {
   product: Owned;
   onSave: (product: Owned, price: string, stock: string) => void;
   onPhoto: (product: Owned, role: string) => void;
+  onPickupOnly: (product: Owned) => void;
 }) {
   const [price, setPrice] = useState((product.priceCents / 100).toFixed(2));
   const [stock, setStock] = useState(String(product.stockQty));
@@ -387,6 +460,9 @@ function ProductEditor({
       ) : null}
       <TextInput value={price} onChangeText={setPrice} placeholder="price" placeholderTextColor={colors.gray} style={input} keyboardType="decimal-pad" />
       <TextInput value={stock} onChangeText={setStock} placeholder="how many left" placeholderTextColor={colors.gray} style={input} keyboardType="number-pad" />
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!product.farmPickupOnly }} onPress={() => onPickupOnly(product)} style={{ marginTop: 8 }}>
+        <Text style={quiet}>{product.farmPickupOnly ? 'farm pickup only · on' : 'farm pickup only'}</Text>
+      </Pressable>
       <Pressable onPress={() => onSave(product, price, stock)} style={{ marginTop: 12 }}>
         <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.navy, fontWeight: '600' }}>save</Text>
       </Pressable>
@@ -417,3 +493,50 @@ const foodName = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600'
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 4 };
 const frame = { width: 168, height: 168, borderRadius: 22, overflow: 'hidden' as const, backgroundColor: colors.cream };
 const input = { fontFamily: 'Inter' as const, fontSize: 15, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 8, width: '100%' as const };
+const fieldInput = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textAlign: 'left' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 8, marginTop: 4, width: '100%' as const };
+
+const HANDOFF_ROWS: { id: HandoffId; title: string; fields: { key: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
+  { id: 'farm_stand', title: 'farm stand', fields: [
+    { key: 'hours', placeholder: 'hours, like wed-sat 10-6', value: (row) => row.farm_stand.hours },
+    { key: 'address', placeholder: 'address', value: (row) => row.farm_stand.address },
+    { key: 'note', placeholder: 'where to go', value: (row) => row.farm_stand.note },
+  ] },
+  { id: 'self_serve', title: 'self-serve fridge', fields: [
+    { key: 'spot', placeholder: 'spot', value: (row) => row.self_serve.spot },
+    { key: 'note', placeholder: 'how to open it', value: (row) => row.self_serve.note },
+  ] },
+  { id: 'host_drop', title: 'porch drop', fields: [
+    { key: 'site', placeholder: 'host name', value: (row) => row.host_drop.site },
+    { key: 'window', placeholder: 'wed 2-6 pm', value: (row) => row.host_drop.window },
+    { key: 'address', placeholder: 'address, shown after they order', value: (row) => row.host_drop.address },
+  ] },
+  { id: 'market_hub', title: 'market or lot', fields: [
+    { key: 'name', placeholder: 'market or lot', value: (row) => row.market_hub.name },
+    { key: 'hours', placeholder: 'day and hours', value: (row) => row.market_hub.hours },
+    { key: 'note', placeholder: 'booth or truck', value: (row) => row.market_hub.note },
+  ] },
+  { id: 'home_delivery', title: 'home delivery', fields: [
+    { key: 'day', placeholder: 'zone day', value: (row) => row.home_delivery.day },
+    { key: 'window', placeholder: 'window', value: (row) => row.home_delivery.window },
+    { key: 'fee', placeholder: 'delivery fee in dollars, blank keeps $5', value: (row) => row.home_delivery.feeCents == null ? '' : (row.home_delivery.feeCents / 100).toFixed(2) },
+    { key: 'minimum', placeholder: 'minimum in dollars, optional', value: (row) => row.home_delivery.minimumCents == null ? '' : (row.home_delivery.minimumCents / 100).toFixed(2) },
+  ] },
+  { id: 'meetup', title: 'meet-up', fields: [
+    { key: 'window', placeholder: "short window, or we'll text a time", value: (row) => row.meetup.window },
+  ] },
+];
+
+function toggleOn(handoff: Handoff, id: HandoffId): Handoff {
+  const current = handoff[id];
+  return { ...handoff, [id]: { ...current, on: !current.on } };
+}
+
+function setField(handoff: Handoff, id: HandoffId, key: string, value: string): Handoff {
+  if (id === 'home_delivery' && (key === 'fee' || key === 'minimum')) {
+    const cents = value.trim() ? Math.round(Number(value) * 100) : null;
+    const field = key === 'fee' ? 'feeCents' : 'minimumCents';
+    return { ...handoff, home_delivery: { ...handoff.home_delivery, [field]: Number.isFinite(cents as number) ? cents : null } };
+  }
+  if (id === 'home_delivery' && key === 'cooler') return handoff;
+  return { ...handoff, [id]: { ...handoff[id], [key]: value } };
+}

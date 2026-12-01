@@ -161,12 +161,15 @@ export default function Bag() {
         deliveryFeeCents: shown.deliveryFeeCents,
         platformFeeCents: shown.platformFeeCents,
         summary: groups.map((group) => {
-          const when = bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route);
+          const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
+          const when = quoted?.methodLabel || bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route);
+          const note = [quoted?.instructions, quoted?.cooler, quoted?.cutoff].filter(Boolean).join(' ');
           return {
             line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
             name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
             farm: group.farmName.toLowerCase(),
             when,
+            note,
           };
         }),
       };
@@ -361,9 +364,31 @@ export default function Bag() {
                       {group.farmName.toLowerCase()} · {group.farmCity.toLowerCase()}
                     </Text>
                     <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray }}>
-                      {bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route)}
+                      {quote?.groups?.find((item) => item.farmId === group.farmId)?.methodLabel || bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route)}
                     </Text>
                   </View>
+                  {(quote?.groups?.find((item) => item.farmId === group.farmId)?.methods || []).length ? (
+                    <View style={{ marginTop: 8 }}>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {(quote?.groups?.find((item) => item.farmId === group.farmId)?.methods || []).map((method) => (
+                          <Pill
+                            key={method.id}
+                            small
+                            label={method.label}
+                            on={group.choice.method === method.id || (!group.choice.method && quote?.groups?.find((item) => item.farmId === group.farmId)?.method === method.id)}
+                            onPress={() => store.setMethod(group.farmId, method.id, method.id === 'home_delivery' ? 'delivery' : 'pickup', method.when)}
+                          />
+                        ))}
+                      </View>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 12, lineHeight: 17, color: colors.ink, marginTop: 6 }}>
+                        {[
+                          quote?.groups?.find((item) => item.farmId === group.farmId)?.instructions,
+                          quote?.groups?.find((item) => item.farmId === group.farmId)?.cooler,
+                          quote?.groups?.find((item) => item.farmId === group.farmId)?.cutoff,
+                        ].filter(Boolean).join(' ')}
+                      </Text>
+                    </View>
+                  ) : null}
                   {!hasOwnPickup && !sameMode && group.offersPickup && group.offersDelivery && routeMatched ? (
                     <Segment
                       track={colors.cream}
@@ -455,6 +480,7 @@ function payload(store: ReturnType<typeof useStore>) {
       farmId: Number(farmId),
       fulfillment: choice.fulfillment,
       windowLabel: choice.windowLabel,
+      method: choice.method || '',
     })),
     address: { line1: store.address1, cityZip: store.cityZip },
   };
