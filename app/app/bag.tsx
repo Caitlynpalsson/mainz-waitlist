@@ -156,8 +156,14 @@ export default function Bag() {
         clientSecret: saved.clientSecret || '',
         checkoutUrl: saved.checkoutUrl || '',
         totalCents: shown.totalCents,
+        merchandiseCents: shown.merchandiseCents,
+        deliveryFeeCents: shown.deliveryFeeCents,
+        platformFeeCents: shown.platformFeeCents,
         summary: groups.map((group) => ({
           line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${group.choice.fulfillment} ${group.choice.windowLabel || ''}`.replace(/\s+/g, ' ').trim(),
+          name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
+          farm: group.farmName.toLowerCase(),
+          when: `${group.choice.fulfillment} ${group.choice.windowLabel || ''}`.replace(/\s+/g, ' ').trim(),
         })),
       };
       try { sessionStorage.setItem('mainz.checkout', JSON.stringify(pack)); } catch { /* checkout can still use the redirect */ }

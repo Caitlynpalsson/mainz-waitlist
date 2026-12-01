@@ -11,6 +11,7 @@ import type { CatalogFood, Windows } from '../src/lib/types';
 import { udafType } from '../../api/src/review';
 import { farmGuideFacts } from '../../api/src/guide';
 import { SetupGuide } from '../src/components/SetupGuide';
+import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components/payFeed';
 import { colors, useLayout } from '../src/theme';
 
 const TOKEN_KEY = 'mainz.farmToken';
@@ -63,7 +64,7 @@ export default function Dashboard() {
   const [stock, setStock] = useState('10');
   const [varieties, setVarieties] = useState<string[]>([]);
   const [message, setMessage] = useState('');
-  const [orders, setOrders] = useState<{ foods: string; keepCents: number; line: string }[]>([]);
+  const [orders, setOrders] = useState<{ foods: string; keepCents: number; line: string; when?: string; status?: string }[]>([]);
   const [orderNote, setOrderNote] = useState('');
 
   useEffect(() => {
@@ -84,7 +85,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!token) return;
-    api<{ orders: { foods: string; keepCents: number; line: string }[]; note: string }>('/api/farm/orders', { headers: { 'x-farm-token': token } })
+    api<{ orders: { foods: string; keepCents: number; line: string; when?: string; status?: string }[]; note: string }>('/api/farm/orders', { headers: { 'x-farm-token': token } })
       .then((next) => { setOrders(next.orders); setOrderNote(next.note); })
       .catch(() => setOrders([]));
     api<Me>('/api/farm/me', { headers: { 'x-farm-token': token } })
@@ -182,6 +183,8 @@ export default function Dashboard() {
     }
   }
 
+  const pendingPay = orders.filter((order) => order.status !== 'paid').reduce((sum, order) => sum + order.keepCents, 0);
+  const paidPay = orders.filter((order) => order.status === 'paid').reduce((sum, order) => sum + order.keepCents, 0);
   const schedule = !me ? '' : [
     me.farm.offersPickup && me.farm.pickupSummary ? `${me.farm.pickupSummary} pickup` : '',
     me.farm.offersDelivery && me.farm.deliverySummary ? `${me.farm.deliverySummary} delivery` : '',
@@ -206,15 +209,26 @@ export default function Dashboard() {
                   {!me.farm.bankConnected ? <Text style={quiet}>connect your bank when you're ready. or ask for a check.</Text> : null}
                 </View>
               ) : null}
-              <Text nativeID="guide-bank" style={[kicker, { marginTop: 36 }]}>payday</Text>
-              {orderNote ? <Text style={quiet}>{orderNote}</Text> : null}
-              {orders.length === 0 ? <Text style={quiet}>no orders yet. your first monday will show up here.</Text> : null}
-              {orders.map((order) => (
-                <View key={order.line} style={{ width: '100%', marginTop: 16 }}>
-                  <Text style={quiet}>{order.foods}</Text>
-                  <Text style={quiet}>{order.line}</Text>
-                </View>
-              ))}
+              <View nativeID="guide-bank" style={{ width: '100%', marginTop: 36, alignItems: 'stretch' }}>
+                <PaySummary
+                  label={orders.length === 0 || pendingPay > 0 ? 'coming monday' : 'paid'}
+                  figure={orders.length ? dollars(pendingPay > 0 ? pendingPay : paidPay) : nextMondayLabel()}
+                  money={orders.length > 0}
+                  pill={me.farm.bankConnected ? 'every monday' : 'connect bank'}
+                  line={orderNote || "you keep 100% of your food price. your rep's 3% comes from our cut."}
+                />
+                {orders.length === 0 ? <PayEmpty text="no orders yet. your first monday will show up here." /> : null}
+                {orders.map((order) => (
+                  <PayRow
+                    key={`${order.foods}-${order.line}`}
+                    initial={order.foods}
+                    title={order.foods}
+                    meta={`${order.when || 'monday'} · ${order.status === 'paid' ? 'paid' : 'pending'}`}
+                    cents={order.keepCents}
+                    pending={order.status !== 'paid'}
+                  />
+                ))}
+              </View>
               <Pressable onPress={() => saveFarm({ offersPickup: !me.farm.offersPickup })}>
                 <Text style={[quiet, { marginTop: 22 }]}>{how}</Text>
               </Pressable>

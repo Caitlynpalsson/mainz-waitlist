@@ -7,7 +7,9 @@ import {
   accountFlagsFromEvent,
   assertStripeTestKey,
   checkoutSessionFields,
-  embeddedReturnUrl,
+  paidIntentMatches,
+  paymentIntentFields,
+  paymentIntentIdFromEvent,
   publishableTestKey,
   connectContactEmail,
   connectPlatformFeeCents,
@@ -66,27 +68,48 @@ test('connect fee helper is the only reader and defaults to no extra holdback', 
 });
 
 test('one checkout, then one transfer per farm, holding a farm that is not ready', () => {
-  const fields = checkoutSessionFields({
+  const fields = paymentIntentFields({
     orderPublicId: 'mz_sample01',
     amountCents: 2500,
-    returnUrl: embeddedReturnUrl('https://preview.example', 'mz_sample01'),
+    receiptEmail: 'shopper@example.com',
   });
-  assert.equal(fields.mode, 'payment');
-  assert.equal(fields.ui_mode, 'embedded_page');
-  assert.equal(fields.return_url, 'https://preview.example/order/mz_sample01?paid=1&session_id={CHECKOUT_SESSION_ID}');
-  assert.equal(fields.success_url, undefined);
-  assert.equal(fields['payment_intent_data[transfer_group]'], 'mz_sample01');
+  assert.equal(fields.amount, '2500');
+  assert.equal(fields.currency, 'usd');
+  assert.equal(fields.transfer_group, 'mz_sample01');
   assert.equal(fields['metadata[order_id]'], 'mz_sample01');
+  assert.equal(fields.receipt_email, 'shopper@example.com');
+  assert.equal(fields['automatic_payment_methods[enabled]'], 'true');
+  assert.equal(fields.payment_method_configuration, undefined);
   assert.equal(JSON.stringify(fields).includes('payment_method_types'), false);
+  const configured = paymentIntentFields({
+    orderPublicId: 'mz_sample01',
+    amountCents: 2500,
+    paymentMethodConfiguration: 'pmc_sample',
+  });
+  assert.equal(configured.payment_method_configuration, 'pmc_sample');
+  assert.equal(configured['automatic_payment_methods[enabled]'], undefined);
+  assert.equal(paidIntentMatches({
+    status: 'succeeded', amount: 2500, currency: 'usd', metadata: { order_id: 'mz_sample01' }, transfer_group: 'mz_sample01',
+  }, { publicId: 'mz_sample01', totalCents: 2500 }), true);
+  assert.equal(paidIntentMatches({
+    status: 'succeeded', amount: 100, currency: 'usd', metadata: { order_id: 'mz_sample01' }, transfer_group: 'mz_sample01',
+  }, { publicId: 'mz_sample01', totalCents: 2500 }), false);
+  assert.equal(paidIntentMatches({
+    status: 'processing', amount: 2500, currency: 'usd', metadata: { order_id: 'mz_sample01' },
+  }, { publicId: 'mz_sample01', totalCents: 2500 }), false);
+  const hosted = checkoutSessionFields({
+    orderPublicId: 'mz_sample01',
+    amountCents: 2500,
+    successUrl: 'https://preview.example/order/mz_sample01?paid=1',
+    cancelUrl: 'https://preview.example/bag',
+    embedded: false,
+  });
+  assert.equal(hosted.mode, 'payment');
+  assert.equal(hosted.ui_mode, undefined);
+  assert.equal(hosted.success_url, 'https://preview.example/order/mz_sample01?paid=1');
   assert.equal(publishableTestKey('pk_live_nope'), '');
   assert.equal(publishableTestKey(' pk_test_sample '), 'pk_test_sample');
-  assert.equal(checkoutSessionFields({
-    orderPublicId: 'mz_sample01',
-    amountCents: 2500,
-    returnUrl: embeddedReturnUrl('https://preview.example', 'mz_sample01'),
-    paymentMethodConfiguration: 'pmc_sample',
-  }).payment_method_configuration, 'pmc_sample');
-  assert.equal(Object.keys(fields).filter((key) => key.startsWith('line_items[1]')).length, 0);
+  assert.equal(Object.keys(hosted).filter((key) => key.startsWith('line_items[1]')).length, 0);
   const planned = planFarmTransfers([
     { orderFarmId: 11, farmId: 1, merchandiseCents: 1900, accountId: 'acct_ready', chargesEnabled: true, payoutsEnabled: true },
     { orderFarmId: 12, farmId: 2, merchandiseCents: 800, accountId: '', chargesEnabled: false, payoutsEnabled: false },
@@ -210,6 +233,13 @@ test('webhook signature and paid events', async () => {
   assert.equal(isPaidEvent(event), true);
   assert.equal(orderIdFromEvent(event), 'mz_sample01');
   assert.equal(isPaidEvent({ type: 'checkout.session.completed', data: { object: { payment_status: 'unpaid' } } }), false);
+  const paidIntent = {
+    type: 'payment_intent.succeeded',
+    data: { object: { id: 'pi_test', metadata: { order_id: 'mz_sample01' } } },
+  };
+  assert.equal(isPaidEvent(paidIntent), true);
+  assert.equal(orderIdFromEvent(paidIntent), 'mz_sample01');
+  assert.equal(paymentIntentIdFromEvent(paidIntent), 'pi_test');
   assert.equal(accountFlagsFromEvent({
     type: 'account.updated',
     data: { object: { id: 'acct_ready', charges_enabled: true, payouts_enabled: true, phone: '0000000000' } },

@@ -6,7 +6,8 @@ import { PrimaryButton, Wrap } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { dollars } from '../../../src/lib/money';
 import { SITE_ORIGIN } from '../../../src/lib/site';
-import { FARM_PITCH, PAYOUT_PLACEHOLDER, SHOPPER_PITCH, friendlyStanding } from '../../../../api/src/reps';
+import { FARM_PITCH, SHOPPER_PITCH, friendlyStanding } from '../../../../api/src/reps';
+import { PayEmpty, PayRow, PaySummary, feedWhen, nextMondayLabel } from '../../../src/components/payFeed';
 import { ONBOARDING_SMS, ONBOARDING_TEXT_US } from '../../../../api/src/listing';
 import { qrMatrix } from '../../../../api/src/qr';
 import { repGuideFacts } from '../../../../api/src/guide';
@@ -97,7 +98,7 @@ export default function RepDesk() {
               {tab === 'home' ? (
                 <>
                   <Text style={headline}>{data.ratePercent == null ? 'your rate is on its way' : `you earn ${data.ratePercent}% of what your farms sell, forever`}</Text>
-                  <Text style={quiet}>next payout is monday, {nextMondayLabel()}.</Text>
+                  <Text style={quiet}>next payout is {nextMondayLabel()}.</Text>
                   <View style={{ marginTop: 18 }}>
                     <PrimaryButton label="invite a farm" onPress={() => { bumpTaps(); void shareText(farmText, setNote); }} />
                   </View>
@@ -154,17 +155,26 @@ export default function RepDesk() {
                 </>
               ) : null}
               {tab === 'paid' ? (
-                <>
-                  <Text style={headline}>every monday, lands in 1 to 3 days</Text>
-                  <Text style={body}>{data.payoutNote || PAYOUT_PLACEHOLDER}</Text>
-                  {data.ledger.length === 0 ? <Text style={quiet}>not set up yet. we'll set this up with you.</Text> : null}
-                  <Text style={quiet}>pending stays pending until monday. if one fails, we will say why.</Text>
+                <View style={{ width: '100%', alignItems: 'stretch' }}>
+                  <PaySummary
+                    label={!data.ledger.length || data.earnings.pendingCents > 0 ? 'coming monday' : 'paid'}
+                    figure={data.ledger.length ? dollars(data.earnings.pendingCents > 0 ? data.earnings.pendingCents : data.earnings.paidCents) : nextMondayLabel()}
+                    money={data.ledger.length > 0}
+                    pill={data.ledger.length === 0 ? 'not set up' : data.earnings.pendingCents > 0 ? 'every monday' : 'paid'}
+                    line="every monday, lands in 1 to 3 days."
+                  />
+                  {data.ledger.length === 0 ? <PayEmpty text="your first sale will show up here." /> : null}
                   {data.ledger.map((row) => (
-                    <Text key={`${row.at}-${row.farmName}`} style={quiet}>
-                      {row.farmName.toLowerCase()} · {dollars(row.commissionCents)} · {row.paid ? `paid ${friendlyWhen(row.at)}` : 'pending'}
-                    </Text>
+                    <PayRow
+                      key={`${row.at}-${row.farmName}`}
+                      initial={row.farmName}
+                      title={row.farmName.toLowerCase()}
+                      meta={`${feedWhen(row.at) || 'monday'} · ${row.paid ? 'paid' : 'pending'}`}
+                      cents={row.commissionCents}
+                      pending={!row.paid}
+                    />
                   ))}
-                </>
+                </View>
               ) : null}
               {note ? <Text style={toast}>{note}</Text> : null}
             </>
@@ -187,19 +197,6 @@ export default function RepDesk() {
       </Pressable>
     </Shell>
   );
-}
-
-function nextMondayLabel(): string {
-  const now = new Date();
-  const add = (8 - now.getUTCDay()) % 7;
-  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add));
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).toLowerCase();
-}
-
-function friendlyWhen(value: string): string {
-  const date = new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toLowerCase();
 }
 
 function remind(farmName: string, link: string) {

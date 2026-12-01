@@ -189,6 +189,45 @@ export function publishableTestKey(value: string | undefined | null): string {
   return key.startsWith('pk_test_') ? key : '';
 }
 
+/** PaymentIntent for the Payment Element. The amount is the order total, in cents. */
+export function paymentIntentFields(input: {
+  orderPublicId: string;
+  amountCents: number;
+  receiptEmail?: string;
+  paymentMethodConfiguration?: string;
+}): Record<string, string> {
+  if (!Number.isInteger(input.amountCents) || input.amountCents < 50) throw new Error('amount too small');
+  const fields: Record<string, string> = {
+    amount: String(input.amountCents),
+    currency: 'usd',
+    transfer_group: input.orderPublicId,
+    'metadata[order_id]': input.orderPublicId,
+    description: 'the main course order',
+  };
+  const email = String(input.receiptEmail || '').trim().toLowerCase();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields.receipt_email = email;
+  const configuration = (input.paymentMethodConfiguration || '').trim();
+  if (configuration) fields.payment_method_configuration = configuration;
+  else fields['automatic_payment_methods[enabled]'] = 'true';
+  return fields;
+}
+
+/** A succeeded PaymentIntent can mark its order paid only when the amount and order id match. */
+export function paidIntentMatches(
+  intent: { status?: string; amount?: number; currency?: string; metadata?: Record<string, unknown> | null; transfer_group?: string },
+  order: { publicId: string; totalCents: number },
+): boolean {
+  if (intent.status !== 'succeeded') return false;
+  if (Number(intent.amount) !== order.totalCents) return false;
+  if (String(intent.currency || '').toLowerCase() !== 'usd') return false;
+  const meta = intent.metadata && typeof intent.metadata === 'object' ? intent.metadata : {};
+  const metaId = typeof meta.order_id === 'string' ? meta.order_id : '';
+  const group = typeof intent.transfer_group === 'string' ? intent.transfer_group : '';
+  if (metaId && metaId !== order.publicId) return false;
+  if (group && group !== order.publicId) return false;
+  return !!(metaId || group);
+}
+
 export function checkoutSessionFields(input: {
   orderPublicId: string;
   amountCents: number;
@@ -280,6 +319,15 @@ export function transferIdempotencyKey(transferGroup: string, orderFarmId: numbe
 
 export type StripeAccount = { id: string; charges_enabled: boolean; payouts_enabled: boolean };
 export type StripeCheckout = { id: string; url: string; clientSecret: string };
+export type StripePaymentIntent = {
+  id: string;
+  clientSecret: string;
+  status: string;
+  amount: number;
+  currency: string;
+  metadata: Record<string, unknown>;
+  transfer_group: string;
+};
 export type StripeTransfer = { id: string; amount: number; destination: string; destinationPaymentId: string };
 
 export type StripeClient = {
@@ -287,6 +335,8 @@ export type StripeClient = {
   createAccountLink(input: { accountId: string; returnUrl: string; refreshUrl: string }): Promise<{ url: string }>;
   retrieveAccount(accountId: string): Promise<StripeAccount>;
   createCheckoutSession(input: { orderPublicId: string; amountCents: number; returnUrl?: string; successUrl?: string; cancelUrl?: string; paymentMethodConfiguration?: string; embedded?: boolean }): Promise<StripeCheckout>;
+  createPaymentIntent(input: { orderPublicId: string; amountCents: number; receiptEmail?: string; paymentMethodConfiguration?: string }): Promise<StripePaymentIntent>;
+  retrievePaymentIntent(id: string): Promise<StripePaymentIntent>;
   createTransfer(input: { amountCents: number; destination: string; transferGroup: string; orderFarmId: number; farmName?: string }): Promise<StripeTransfer>;
   reverseTransfer(input: { transferId: string; amountCents: number; idempotencyKey: string }): Promise<{ id: string }>;
 };
@@ -325,6 +375,17 @@ export function createStripeClient(secret: string, fetchImpl: StripeFetch = fetc
       const clientSecret = String(data.client_secret || '');
       if (!data.id || (!clientSecret && !url.startsWith('https://'))) throw new Error('stripe refused the test call');
       return { id: String(data.id), url: url.startsWith('https://') ? url : '', clientSecret };
+    },
+    async createPaymentIntent(input) {
+      const data = await stripeRequest(key, fetchImpl, 'POST', 'payment_intents', paymentIntentFields(input));
+      const intent = asPaymentIntent(data);
+      if (!intent.clientSecret) throw new Error('stripe refused the test call');
+      return intent;
+    },
+    async retrievePaymentIntent(id) {
+      if (!/^pi_[A-Za-z0-9_]+$/.test(id)) throw new Error('stripe refused the test call');
+      const data = await stripeRequest(key, fetchImpl, 'GET', `payment_intents/${encodeURIComponent(id)}`);
+      return asPaymentIntent(data);
     },
     async createTransfer(input) {
       const data = await stripeRequest(
@@ -368,6 +429,22 @@ export function createStripeClient(secret: string, fetchImpl: StripeFetch = fetc
       );
       return { id: String(data.id || '') };
     },
+  };
+}
+
+function asPaymentIntent(data: Record<string, unknown>): StripePaymentIntent {
+  const id = String(data.id || '');
+  const clientSecret = String(data.client_secret || '');
+  if (!id.startsWith('pi_')) throw new Error('stripe refused the test call');
+  const metadata = data.metadata && typeof data.metadata === 'object' ? data.metadata as Record<string, unknown> : {};
+  return {
+    id,
+    clientSecret,
+    status: String(data.status || ''),
+    amount: Number(data.amount || 0),
+    currency: String(data.currency || ''),
+    metadata,
+    transfer_group: String(data.transfer_group || ''),
   };
 }
 

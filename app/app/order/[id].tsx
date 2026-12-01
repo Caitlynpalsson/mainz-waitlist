@@ -39,23 +39,37 @@ type Order = {
   };
 };
 
+function one(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] || '' : value || '';
+}
+
 export default function OrderPage() {
-  const params = useLocalSearchParams<{ id: string; paid?: string }>();
-  const id = params.id;
-  const paidFlag = params.paid === '1';
+  const params = useLocalSearchParams<{ id: string; paid?: string; payment_intent?: string; redirect_status?: string }>();
+  const id = one(params.id);
+  const paidFlag = one(params.paid) === '1';
+  const paymentIntent = one(params.payment_intent);
+  const redirectStatus = one(params.redirect_status);
   const store = useStore();
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (paidFlag && store.ready) store.clearLines();
   }, [paidFlag, store.ready]);
   const [choiceError, setChoiceError] = useState('');
-  const { data, error } = useApi<Order>(id ? `/api/orders/${id}?t=${tick}` : null);
+  const intentQuery = paymentIntent ? `&payment_intent=${encodeURIComponent(paymentIntent)}` : '';
+  const { data, error } = useApi<Order>(id ? `/api/orders/${id}?t=${tick}${intentQuery}` : null);
   const { desktop } = useLayout();
   const order = data?.order;
   const foods = order?.groups.map((group) => group.lines.map((line) => line.name).join(', ')).filter(Boolean).join(', ') || 'your food';
   const farm = order?.groups[0]?.farmName?.toLowerCase() || 'the farm';
   const when = order?.groups[0]?.windowLabel ? `${order.groups[0].fulfillment} ${order.groups[0].windowLabel}` : 'on the way';
   const readyLine = `you're all set. ${foods.toLowerCase()} from ${farm}, ${when}. questions? text 972-510-3326.`;
+  const paid = order?.paymentStatus === 'paid_test' || (paidFlag && !paymentIntent);
+  const failed = redirectStatus === 'failed' && order?.paymentStatus !== 'paid_test';
+  useEffect(() => {
+    if (!paymentIntent || !order || order.paymentStatus === 'paid_test' || tick >= 4) return undefined;
+    const timer = setTimeout(() => setTick((current) => current + 1), 1500);
+    return () => clearTimeout(timer);
+  }, [paymentIntent, order?.paymentStatus, tick]);
 
   async function choose(choice: 'pickup' | 'next') {
     if (!id) return;
@@ -76,7 +90,7 @@ export default function OrderPage() {
             <>
               <Cap>order placed</Cap>
               <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy, marginTop: 12, textAlign: 'center' }}>
-                {paidFlag || order.paymentStatus === 'paid_test' ? readyLine : "waiting on the payment. we'll text if we need you."}
+                {paid ? readyLine : failed ? 'that payment did not go through. head back to your bag and try again.' : paymentIntent ? "checking your payment. we'll text if we need you." : "waiting on the payment. we'll text if we need you."}
               </Text>
               {order.deliveryAddress ? <Text style={{ fontFamily: 'Inter', marginTop: 8, color: colors.ink }}>{order.deliveryAddress}</Text> : null}
               {order.route?.line ? <Text style={quiet}>{order.route.line}</Text> : null}

@@ -8,6 +8,7 @@ import {
   createStripeClient,
   isPaidEvent,
   orderIdFromEvent,
+  paidIntentMatches,
   paymentIntentIdFromEvent,
   planFarmTransfers,
   readConnectFee,
@@ -108,6 +109,40 @@ export async function listingConnectStatus(env: StripeEnv, token: string): Promi
     payoutsEnabled: account.payouts_enabled,
   });
   return json({ connected: bankConnected(account.charges_enabled, account.payouts_enabled) });
+}
+
+export async function openPayment(env: StripeEnv, orderPublicId: string): Promise<{ id: string; clientSecret: string }> {
+  const order = await env.DB.prepare(
+    `SELECT public_id, total_cents, customer_email FROM orders WHERE public_id = ?`,
+  ).bind(orderPublicId).first<{ public_id: string; total_cents: number; customer_email: string }>();
+  if (!order) throw new HttpError('no order with that id.', 404);
+  const intent = await callStripe(stripeClient(env).createPaymentIntent({
+    orderPublicId: order.public_id,
+    amountCents: Number(order.total_cents),
+    receiptEmail: order.customer_email || '',
+    paymentMethodConfiguration: env.STRIPE_PAYMENT_METHOD_CONFIGURATION,
+  }));
+  await env.DB.prepare(
+    `UPDATE orders SET stripe_payment_intent_id = ?, stripe_transfer_group = ? WHERE public_id = ?`,
+  ).bind(intent.id, order.public_id, order.public_id).run();
+  return { id: intent.id, clientSecret: intent.clientSecret };
+}
+
+/** Mark the order paid from Stripe when the shopper returns before the webhook. */
+export async function confirmPaidIntent(env: StripeEnv, orderPublicId: string, paymentIntentId: string): Promise<void> {
+  if (!/^pi_[A-Za-z0-9_]+$/.test(paymentIntentId)) return;
+  const order = await env.DB.prepare(
+    `SELECT public_id, total_cents, payment_status FROM orders WHERE public_id = ?`,
+  ).bind(orderPublicId).first<{ public_id: string; total_cents: number; payment_status: string }>();
+  if (!order || order.payment_status === 'paid_test') return;
+  let intent;
+  try {
+    intent = await stripeClient(env).retrievePaymentIntent(paymentIntentId);
+  } catch {
+    return;
+  }
+  if (!paidIntentMatches(intent, { publicId: order.public_id, totalCents: Number(order.total_cents) })) return;
+  await settlePaidOrder(env, { orderPublicId: order.public_id, paymentIntentId, checkoutSessionId: '' });
 }
 
 export async function openCheckout(env: StripeEnv, input: { orderPublicId: string; returnUrl?: string; successUrl?: string; cancelUrl?: string; embedded?: boolean }): Promise<{ id: string; url: string; clientSecret: string }> {

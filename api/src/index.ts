@@ -12,8 +12,8 @@ import { PHOTO_RULES, assessPhoto, decodeJpegDataUrl, jpegSize } from './photoQu
 import { checkoutClosed, CHECKOUT_CLOSED_LINE } from './checkoutGate';
 import { allowedOrigin } from './cors';
 import { joinRep, joinShopper, repDesk, repIdForCode, saveRepSettings } from './repStore';
-import { connectPlatformFeeCents, embeddedReturnUrl, publishableTestKey, readConnectFee, safeOrigin } from './stripe';
-import { handleStripeWebhook, listingConnectStatus, openCheckout, startListingConnect } from './stripeStore';
+import { connectPlatformFeeCents, publishableTestKey, readConnectFee, safeOrigin } from './stripe';
+import { confirmPaidIntent, handleStripeWebhook, listingConnectStatus, openCheckout, openPayment, startListingConnect } from './stripeStore';
 import { emailFromEnv, observe, photoStore, readMedia, verifyTurnstile } from './integrations';
 
 export interface Env {
@@ -183,7 +183,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     return chooseOrderRoute(env, orderChoice[1], String(body.choice || ''));
   }
   const orderPage = path.match(/^\/api\/orders\/([a-z0-9_]+)$/);
-  if (method === 'GET' && orderPage) return orderDetail(env, orderPage[1]);
+  if (method === 'GET' && orderPage) return orderDetail(env, orderPage[1], url.searchParams.get('payment_intent') || '');
 
   if (method === 'POST' && path === '/api/quote') return quote(env, await readJson(request));
   if (method === 'POST' && path === '/api/orders') return placeOrder(env, await readJson(request));
@@ -606,30 +606,14 @@ function shopCheckoutClosed(env: Env, request: Request, returnOrigin?: string): 
 
 async function checkout(env: Env, request: Request, body: CartBody): Promise<Response> {
   if (shopCheckoutClosed(env, request, body.returnOrigin)) throw new HttpError(CHECKOUT_CLOSED_LINE);
-  let origin = '';
   try {
-    origin = safeOrigin(body.returnOrigin);
+    safeOrigin(body.returnOrigin);
   } catch {
     throw new HttpError('add a return address.');
   }
   const placed = await placeOrder(env, body);
   const data = await placed.json() as { order: { publicId: string } };
-  let session;
-  try {
-    session = await openCheckout(env, {
-      orderPublicId: data.order.publicId,
-      returnUrl: embeddedReturnUrl(origin, data.order.publicId),
-      embedded: true,
-    });
-    if (!session.clientSecret) throw new Error('embedded checkout did not start');
-  } catch {
-    session = await openCheckout(env, {
-      orderPublicId: data.order.publicId,
-      successUrl: `${origin}/order/${data.order.publicId}?paid=1`,
-      cancelUrl: `${origin}/bag`,
-      embedded: false,
-    });
-  }
+  const payment = await openPayment(env, data.order.publicId);
   const shopperEmail = String(body.customer?.email || '');
   if (shopperEmail.includes('@')) {
     await emailFromEnv(env).sendOrderConfirmation({
@@ -638,7 +622,7 @@ async function checkout(env: Env, request: Request, body: CartBody): Promise<Res
       summary: `your order is in. questions? text the team.`,
     });
   }
-  return json({ ...data, clientSecret: session.clientSecret, checkoutUrl: session.url }, 201);
+  return json({ ...data, orderId: data.order.publicId, clientSecret: payment.clientSecret }, 201);
 }
 
 async function hostedCheckout(env: Env, request: Request, body: { orderId?: string; returnOrigin?: string }): Promise<Response> {
@@ -665,7 +649,10 @@ async function assertHuman(env: Env, token: unknown): Promise<void> {
   if (!ok) throw new HttpError('please confirm you are a person.');
 }
 
-async function orderDetail(env: Env, publicId: string): Promise<Response> {
+async function orderDetail(env: Env, publicId: string, paymentIntentId = ''): Promise<Response> {
+  if (paymentIntentId) {
+    try { await confirmPaidIntent(env, publicId, paymentIntentId); } catch { /* the order page still loads */ }
+  }
   const order = await env.DB.prepare(`SELECT * FROM orders WHERE public_id = ?`).bind(publicId).first<Record<string, unknown>>();
   if (!order) throw new HttpError('no order with that id.', 404);
   const groups = await env.DB.prepare(
@@ -767,10 +754,11 @@ function nextMonday(from = new Date()): string {
 async function farmOrders(env: Env, farm: FarmRow): Promise<Response> {
   const rows = await env.DB.prepare(
     `SELECT ofm.merchandise_cents, o.created_at AS order_created,
-            (SELECT group_concat(food_name, ', ') FROM order_items WHERE order_farm_id = ofm.id) AS foods
+            (SELECT group_concat(food_name, ', ') FROM order_items WHERE order_farm_id = ofm.id) AS foods,
+            (SELECT status FROM farm_transfers WHERE order_farm_id = ofm.id LIMIT 1) AS transfer_status
      FROM order_farms ofm JOIN orders o ON o.id = ofm.order_id
      WHERE ofm.farm_id = ? ORDER BY ofm.id DESC LIMIT 30`,
-  ).bind(farm.id).all<{ merchandise_cents: number; order_created: string; foods: string | null }>();
+  ).bind(farm.id).all<{ merchandise_cents: number; order_created: string; foods: string | null; transfer_status: string | null }>();
   return json({
     orders: rows.results.map((row) => {
       const itemCents = Number(row.merchandise_cents) || 0;
@@ -779,9 +767,12 @@ async function farmOrders(env: Env, farm: FarmRow): Promise<Response> {
       const payoutDate = nextMonday(Number.isNaN(when.getTime()) ? new Date() : when);
       const keepCents = Math.max(0, itemCents - feeCents);
       const monday = new Date(`${payoutDate}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).toLowerCase();
+      const created = Number.isNaN(when.getTime()) ? '' : when.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).toLowerCase();
       return {
         foods: (row.foods || 'an order').toLowerCase(),
         keepCents,
+        when: created,
+        status: row.transfer_status === 'transferred' ? 'paid' : 'pending',
         line: `you'll get $${(keepCents / 100).toFixed(2)} on monday, ${monday}`,
       };
     }),
