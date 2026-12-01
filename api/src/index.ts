@@ -12,7 +12,7 @@ import { PHOTO_RULES, assessPhoto, decodeJpegDataUrl, jpegSize } from './photoQu
 import { checkoutClosed, CHECKOUT_CLOSED_LINE } from './checkoutGate';
 import { allowedOrigin } from './cors';
 import { joinRep, joinShopper, repDesk, repIdForCode, saveRepSettings } from './repStore';
-import { connectPlatformFeeCents, readConnectFee, safeOrigin } from './stripe';
+import { connectPlatformFeeCents, embeddedReturnUrl, publishableTestKey, readConnectFee, safeOrigin } from './stripe';
 import { handleStripeWebhook, listingConnectStatus, openCheckout, startListingConnect } from './stripeStore';
 import { emailFromEnv, observe, photoStore, readMedia, verifyTurnstile } from './integrations';
 
@@ -28,6 +28,7 @@ export interface Env {
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   STRIPE_PAYMENT_METHOD_CONFIGURATION?: string;
+  STRIPE_PUBLISHABLE_KEY?: string;
   CHECKOUT_CLOSED_HOSTS?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
@@ -157,6 +158,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       checkoutOpen: !shopCheckoutClosed(env, request),
       turnstileSiteKey: env.TURNSTILE_SITE_KEY || '',
       analyticsToken: env.CF_ANALYTICS_TOKEN || '',
+      stripePublishableKey: publishableTestKey(env.STRIPE_PUBLISHABLE_KEY),
     });
   }
   const media = path.match(/^\/api\/media\/(.+)$/);
@@ -189,6 +191,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     const body = await readJson<CartBody & { turnstile?: string }>(request);
     await assertHuman(env, body.turnstile);
     return checkout(env, request, body);
+  }
+  if (method === 'POST' && path === '/api/checkout/hosted') {
+    return hostedCheckout(env, request, await readJson(request));
   }
   if (method === 'POST' && path === '/api/stripe/webhook') {
     const payload = await request.text();
@@ -611,8 +616,8 @@ async function checkout(env: Env, request: Request, body: CartBody): Promise<Res
   const data = await placed.json() as { order: { publicId: string } };
   const session = await openCheckout(env, {
     orderPublicId: data.order.publicId,
-    successUrl: `${origin}/order/${data.order.publicId}?paid=1`,
-    cancelUrl: `${origin}/bag`,
+    returnUrl: embeddedReturnUrl(origin, data.order.publicId),
+    embedded: true,
   });
   const shopperEmail = String(body.customer?.email || '');
   if (shopperEmail.includes('@')) {
@@ -622,7 +627,26 @@ async function checkout(env: Env, request: Request, body: CartBody): Promise<Res
       summary: `your order is in. questions? text the team.`,
     });
   }
-  return json({ ...data, checkoutUrl: session.url }, 201);
+  return json({ ...data, clientSecret: session.clientSecret, checkoutUrl: session.url }, 201);
+}
+
+async function hostedCheckout(env: Env, request: Request, body: { orderId?: string; returnOrigin?: string }): Promise<Response> {
+  if (shopCheckoutClosed(env, request, body.returnOrigin)) throw new HttpError(CHECKOUT_CLOSED_LINE);
+  let origin = '';
+  try {
+    origin = safeOrigin(body.returnOrigin);
+  } catch {
+    throw new HttpError('add a return address.');
+  }
+  const orderId = String(body.orderId || '');
+  const session = await openCheckout(env, {
+    orderPublicId: orderId,
+    successUrl: `${origin}/order/${encodeURIComponent(orderId)}?paid=1`,
+    cancelUrl: `${origin}/bag`,
+    embedded: false,
+  });
+  if (!session.url) throw new HttpError('stripe did not open the test checkout.');
+  return json({ checkoutUrl: session.url });
 }
 
 async function assertHuman(env: Env, token: unknown): Promise<void> {

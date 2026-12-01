@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Shell } from '../src/components/chrome';
 import { InfoStep, WhereStep, asPickupOptions } from '../src/components/whereStep';
@@ -141,7 +141,7 @@ export default function Bag() {
     try {
       const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://themaincoursemarket.com';
       const origin = shopOrigin(webOrigin);
-      const saved = await api<{ checkoutUrl?: string; order: { publicId: string } }>('/api/checkout', {
+      const saved = await api<{ clientSecret?: string; checkoutUrl?: string; order: { publicId: string } }>('/api/checkout', {
         method: 'POST',
         body: JSON.stringify({
           ...payload(store),
@@ -151,15 +151,29 @@ export default function Bag() {
           turnstile,
         }),
       });
-      if (!saved.checkoutUrl) {
+      const pack = {
+        orderId: saved.order.publicId,
+        clientSecret: saved.clientSecret || '',
+        checkoutUrl: saved.checkoutUrl || '',
+        totalCents: shown.totalCents,
+        summary: groups.map((group) => ({
+          line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${group.choice.fulfillment} ${group.choice.windowLabel || ''}`.replace(/\s+/g, ' ').trim(),
+        })),
+      };
+      try { sessionStorage.setItem('mainz.checkout', JSON.stringify(pack)); } catch { /* checkout can still use the redirect */ }
+      if (pack.clientSecret && Platform.OS === 'web') {
+        router.push('/checkout');
+        return;
+      }
+      if (!pack.checkoutUrl) {
         setFormError('stripe did not open the test checkout.');
         return;
       }
       if (Platform.OS === 'web' && typeof window !== 'undefined' && !isNativeShell()) {
-        window.location.assign(saved.checkoutUrl);
+        window.location.assign(pack.checkoutUrl);
         return;
       }
-      await openUrl(saved.checkoutUrl);
+      await openUrl(pack.checkoutUrl);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'could not place that.');
     } finally {

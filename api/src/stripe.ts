@@ -177,18 +177,30 @@ export function accountLinkFields(input: { accountId: string; returnUrl: string;
   };
 }
 
+/** Embedded return url. Stripe replaces `{CHECKOUT_SESSION_ID}` only if the braces stay literal. */
+export function embeddedReturnUrl(origin: string, orderPublicId: string): string {
+  const base = safeOrigin(origin);
+  return `${base}/order/${encodeURIComponent(orderPublicId)}?paid=1&session_id={CHECKOUT_SESSION_ID}`;
+}
+
+/** The shop may see a test publishable key. A live key is never returned. */
+export function publishableTestKey(value: string | undefined | null): string {
+  const key = String(value || '').trim();
+  return key.startsWith('pk_test_') ? key : '';
+}
+
 export function checkoutSessionFields(input: {
   orderPublicId: string;
   amountCents: number;
-  successUrl: string;
-  cancelUrl: string;
+  returnUrl?: string;
+  successUrl?: string;
+  cancelUrl?: string;
   paymentMethodConfiguration?: string;
+  embedded?: boolean;
 }): Record<string, string> {
   if (!Number.isInteger(input.amountCents) || input.amountCents < 50) throw new Error('amount too small');
   const fields: Record<string, string> = {
     mode: 'payment',
-    success_url: safeReturnUrl(input.successUrl),
-    cancel_url: safeReturnUrl(input.cancelUrl),
     client_reference_id: input.orderPublicId,
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'usd',
@@ -200,6 +212,17 @@ export function checkoutSessionFields(input: {
   };
   const configuration = (input.paymentMethodConfiguration || '').trim();
   if (configuration) fields.payment_method_configuration = configuration;
+  if (input.embedded === false) {
+    fields.success_url = safeReturnUrl(input.successUrl);
+    fields.cancel_url = safeReturnUrl(input.cancelUrl);
+    return fields;
+  }
+  const returnUrl = String(input.returnUrl || '');
+  safeOrigin(returnUrl.replace('{CHECKOUT_SESSION_ID}', 'cs_test'));
+  if (!returnUrl.includes('{CHECKOUT_SESSION_ID}')) throw new Error('return url required');
+  fields.ui_mode = 'embedded';
+  fields.return_url = returnUrl;
+  fields.redirect_on_completion = 'always';
   return fields;
 }
 
@@ -256,14 +279,14 @@ export function transferIdempotencyKey(transferGroup: string, orderFarmId: numbe
 }
 
 export type StripeAccount = { id: string; charges_enabled: boolean; payouts_enabled: boolean };
-export type StripeCheckout = { id: string; url: string };
+export type StripeCheckout = { id: string; url: string; clientSecret: string };
 export type StripeTransfer = { id: string; amount: number; destination: string; destinationPaymentId: string };
 
 export type StripeClient = {
   createExpressAccount(input: { email?: string; name?: string; listingToken: string }): Promise<StripeAccount>;
   createAccountLink(input: { accountId: string; returnUrl: string; refreshUrl: string }): Promise<{ url: string }>;
   retrieveAccount(accountId: string): Promise<StripeAccount>;
-  createCheckoutSession(input: { orderPublicId: string; amountCents: number; successUrl: string; cancelUrl: string; paymentMethodConfiguration?: string }): Promise<StripeCheckout>;
+  createCheckoutSession(input: { orderPublicId: string; amountCents: number; returnUrl?: string; successUrl?: string; cancelUrl?: string; paymentMethodConfiguration?: string; embedded?: boolean }): Promise<StripeCheckout>;
   createTransfer(input: { amountCents: number; destination: string; transferGroup: string; orderFarmId: number; farmName?: string }): Promise<StripeTransfer>;
   reverseTransfer(input: { transferId: string; amountCents: number; idempotencyKey: string }): Promise<{ id: string }>;
 };
@@ -299,8 +322,9 @@ export function createStripeClient(secret: string, fetchImpl: StripeFetch = fetc
     async createCheckoutSession(input) {
       const data = await stripeRequest(key, fetchImpl, 'POST', 'checkout/sessions', checkoutSessionFields(input));
       const url = String(data.url || '');
-      if (!data.id || !url.startsWith('https://')) throw new Error('stripe refused the test call');
-      return { id: String(data.id), url };
+      const clientSecret = String(data.client_secret || '');
+      if (!data.id || (!clientSecret && !url.startsWith('https://'))) throw new Error('stripe refused the test call');
+      return { id: String(data.id), url: url.startsWith('https://') ? url : '', clientSecret };
     },
     async createTransfer(input) {
       const data = await stripeRequest(

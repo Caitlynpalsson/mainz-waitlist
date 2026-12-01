@@ -24,6 +24,7 @@
     "@capacitor/status-bar": "^8.0.4",
     "@expo/metro-runtime": "~58.0.17",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@stripe/stripe-js": "^10.4.0",
     "babel-preset-expo": "~58.0.0",
     "expo": "~58.0.25",
     "expo-constants": "~58.0.16",

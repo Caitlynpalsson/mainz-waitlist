@@ -7,6 +7,8 @@ import {
   accountFlagsFromEvent,
   assertStripeTestKey,
   checkoutSessionFields,
+  embeddedReturnUrl,
+  publishableTestKey,
   connectContactEmail,
   connectPlatformFeeCents,
   createStripeClient,
@@ -67,18 +69,21 @@ test('one checkout, then one transfer per farm, holding a farm that is not ready
   const fields = checkoutSessionFields({
     orderPublicId: 'mz_sample01',
     amountCents: 2500,
-    successUrl: 'https://preview.example/order/mz_sample01?paid=1',
-    cancelUrl: 'https://preview.example/bag',
+    returnUrl: embeddedReturnUrl('https://preview.example', 'mz_sample01'),
   });
   assert.equal(fields.mode, 'payment');
+  assert.equal(fields.ui_mode, 'embedded');
+  assert.equal(fields.return_url, 'https://preview.example/order/mz_sample01?paid=1&session_id={CHECKOUT_SESSION_ID}');
+  assert.equal(fields.success_url, undefined);
   assert.equal(fields['payment_intent_data[transfer_group]'], 'mz_sample01');
   assert.equal(fields['metadata[order_id]'], 'mz_sample01');
   assert.equal(JSON.stringify(fields).includes('payment_method_types'), false);
+  assert.equal(publishableTestKey('pk_live_nope'), '');
+  assert.equal(publishableTestKey(' pk_test_sample '), 'pk_test_sample');
   assert.equal(checkoutSessionFields({
     orderPublicId: 'mz_sample01',
     amountCents: 2500,
-    successUrl: 'https://preview.example/order/mz_sample01?paid=1',
-    cancelUrl: 'https://preview.example/bag',
+    returnUrl: embeddedReturnUrl('https://preview.example', 'mz_sample01'),
     paymentMethodConfiguration: 'pmc_sample',
   }).payment_method_configuration, 'pmc_sample');
   assert.equal(Object.keys(fields).filter((key) => key.startsWith('line_items[1]')).length, 0);

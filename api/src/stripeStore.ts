@@ -26,6 +26,7 @@ export type StripeEnv = {
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   STRIPE_PAYMENT_METHOD_CONFIGURATION?: string;
+  STRIPE_PUBLISHABLE_KEY?: string;
   PLATFORM_FEE_PERCENT?: string;
   PLATFORM_FEE_FLAT_CENTS?: string;
 };
@@ -109,7 +110,7 @@ export async function listingConnectStatus(env: StripeEnv, token: string): Promi
   return json({ connected: bankConnected(account.charges_enabled, account.payouts_enabled) });
 }
 
-export async function openCheckout(env: StripeEnv, input: { orderPublicId: string; successUrl: string; cancelUrl: string }): Promise<{ id: string; url: string }> {
+export async function openCheckout(env: StripeEnv, input: { orderPublicId: string; returnUrl?: string; successUrl?: string; cancelUrl?: string; embedded?: boolean }): Promise<{ id: string; url: string; clientSecret: string }> {
   const order = await env.DB.prepare(
     `SELECT public_id, total_cents FROM orders WHERE public_id = ?`,
   ).bind(input.orderPublicId).first<{ public_id: string; total_cents: number }>();
@@ -117,8 +118,10 @@ export async function openCheckout(env: StripeEnv, input: { orderPublicId: strin
   const session = await callStripe(stripeClient(env).createCheckoutSession({
     orderPublicId: order.public_id,
     amountCents: Number(order.total_cents),
+    returnUrl: input.returnUrl,
     successUrl: input.successUrl,
     cancelUrl: input.cancelUrl,
+    embedded: input.embedded,
     paymentMethodConfiguration: env.STRIPE_PAYMENT_METHOD_CONFIGURATION,
   }));
   await env.DB.prepare(
