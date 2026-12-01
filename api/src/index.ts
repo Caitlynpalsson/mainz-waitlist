@@ -7,6 +7,7 @@ import { shopperCanSeeProduct, udafType } from './review';
 import { FARM_CUT_LINE, shopFlagsForUdafCheck, shopperHero } from './listing';
 import { deliveryFeeOnPlace, parseAddress } from './delivery';
 import { digitsZip, orderPickupOptions, parseFulfillment, pickupChoiceLabel, pickupDayLabel, pickupTownLine, shortTown } from './fulfillment';
+import { groupPackDays, packItemLine, type PackBag } from './pack';
 import { chooseOrderRoute, closeDueRuns, ensureRun, lookupRoute, orderRouteSummary, weekdayForFarmStops } from './deliveryStore';
 import { PHOTO_RULES, assessPhoto, decodeJpegDataUrl, jpegSize } from './photoQuality';
 import { checkoutClosed, CHECKOUT_CLOSED_LINE } from './checkoutGate';
@@ -780,9 +781,53 @@ async function farmOrders(env: Env, farm: FarmRow): Promise<Response> {
   });
 }
 
+async function farmPack(env: Env, farm: FarmRow): Promise<Response> {
+  const rows = await env.DB.prepare(
+    `SELECT ofm.id, ofm.fulfillment, ofm.window_label, ofm.packed, o.customer_name, o.created_at
+     FROM order_farms ofm JOIN orders o ON o.id = ofm.order_id
+     WHERE ofm.farm_id = ? AND o.payment_status = 'paid_test'
+     ORDER BY ofm.id DESC LIMIT 80`,
+  ).bind(farm.id).all<{ id: number; fulfillment: string; window_label: string; packed: number; customer_name: string; created_at: string }>();
+  const ids = rows.results.map((row) => Number(row.id));
+  const itemMap = new Map<number, { qty: number; name: string }[]>();
+  if (ids.length) {
+    const items = await env.DB.prepare(
+      `SELECT order_farm_id, quantity, food_name FROM order_items
+       WHERE order_farm_id IN (${placeholders(ids.length)}) ORDER BY id`,
+    ).bind(...ids).all<{ order_farm_id: number; quantity: number; food_name: string }>();
+    for (const item of items.results) {
+      const list = itemMap.get(Number(item.order_farm_id)) || [];
+      list.push({ qty: Number(item.quantity) || 0, name: item.food_name || '' });
+      itemMap.set(Number(item.order_farm_id), list);
+    }
+  }
+  const bags: PackBag[] = rows.results.map((row) => ({
+    id: Number(row.id),
+    shopper: (row.customer_name || 'shopper').trim().toLowerCase() || 'shopper',
+    fulfillment: row.fulfillment || 'pickup',
+    windowLabel: (row.window_label || '').trim().toLowerCase(),
+    packed: Number(row.packed) === 1,
+    items: packItemLine(itemMap.get(Number(row.id)) || []),
+    createdAt: row.created_at || '',
+  }));
+  return json({ days: groupPackDays(bags) });
+}
+
+async function setFarmPack(env: Env, farm: FarmRow, body: { orderFarmId?: unknown; packed?: unknown }): Promise<Response> {
+  const id = Number(body.orderFarmId);
+  if (!Number.isInteger(id) || id < 1) throw new HttpError('that bag is not on your stand.', 404);
+  const row = await env.DB.prepare(`SELECT id FROM order_farms WHERE id = ? AND farm_id = ?`).bind(id, farm.id).first();
+  if (!row) throw new HttpError('that bag is not on your stand.', 404);
+  const packed = body.packed === true || body.packed === 1 || body.packed === '1' ? 1 : 0;
+  await env.DB.prepare(`UPDATE order_farms SET packed = ? WHERE id = ? AND farm_id = ?`).bind(packed, id, farm.id).run();
+  return farmPack(env, farm);
+}
+
 async function farmDesk(request: Request, env: Env, method: string, path: string): Promise<Response> {
   const farm = await requireFarm(request, env);
   if (method === 'GET' && path === '/api/farm/orders') return farmOrders(env, farm);
+  if (method === 'GET' && path === '/api/farm/pack') return farmPack(env, farm);
+  if (method === 'POST' && path === '/api/farm/pack') return setFarmPack(env, farm, await readJson(request));
   if (method === 'GET' && path === '/api/farm/me') {
     const products = await farmProducts(env, farm.id);
     return json({ farm: privateFarm(farm), products });

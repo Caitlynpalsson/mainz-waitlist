@@ -11,6 +11,7 @@ import {
   orderPickupOptions,
   parseFulfillment,
   pickupCardLine,
+  shownWhen,
   checkoutPillLabels,
   daysInSchedule,
   pickupDayLabel,
@@ -164,6 +165,13 @@ test('the zip pill is near the code, or an invitation to add one', () => {
   assert.equal(zipPillLabel('spanish fork 84601'), 'near 84601');
   assert.equal(zipPillLabel('84601', true), 'deliver to 84601');
   assert.equal(zipPillLabel('', true), 'deliver to · add zip');
+});
+
+test('bag, checkout, and the order use the route day, not the farm weekly window', () => {
+  const slots = [{ label: 'thu, dec 3' }, { label: 'thu, dec 10' }];
+  assert.equal(shownWhen({ fulfillment: 'delivery', windowLabel: 'wed · 9–11 am', routeSlots: slots }), 'delivery thu, dec 3');
+  assert.equal(shownWhen({ fulfillment: 'delivery', windowLabel: 'thu, dec 10', routeSlots: slots }), 'delivery thu, dec 10');
+  assert.equal(shownWhen({ fulfillment: 'pickup', windowLabel: 'the farm · wednesday' }), 'pickup the farm · wednesday');
 });
 
 test('delivery is offered only when a route covers the zip', () => {

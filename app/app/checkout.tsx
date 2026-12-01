@@ -65,9 +65,11 @@ export default function CheckoutPage() {
   const { desktop } = useLayout();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [ready, setReady] = useState(false);
+  const [expressOn, setExpressOn] = useState(false);
   const [paying, setPaying] = useState(false);
   const [note, setNote] = useState('');
   const payRef = useRef<{ stripe: Stripe; elements: StripeElements } | null>(null);
+  const confirmRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     let raw = '';
@@ -85,7 +87,7 @@ export default function CheckoutPage() {
     const session = parsed;
     setSaved(session);
     let dead = false;
-    let mounted: { destroy: () => void } | null = null;
+    const mounted: { destroy: () => void }[] = [];
     (async () => {
       try {
         const config = await api<{ stripePublishableKey?: string }>('/api/config');
@@ -94,14 +96,27 @@ export default function CheckoutPage() {
         const stripe = await loadStripe(key);
         if (!stripe || dead) throw new Error('stripe.js did not load');
         const elements = stripe.elements({ clientSecret: session.clientSecret, appearance });
+        const express = elements.create('expressCheckout', {
+          buttonType: { applePay: 'buy', googlePay: 'buy' },
+          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'auto' },
+        });
+        express.on('ready', (event) => {
+          const methods = event.availablePaymentMethods;
+          const any = !!methods && Object.values(methods).some(Boolean);
+          if (!dead) setExpressOn(any);
+        });
+        express.on('confirm', () => { void confirmRef.current(); });
+        express.mount('#express-checkout');
+        mounted.push(express);
         const payment = elements.create('payment', { layout: 'tabs' });
         payment.mount('#payment-element');
         payment.on('ready', () => { if (!dead) setReady(true); });
         if (dead) {
+          mounted.forEach((element) => element.destroy());
           payment.destroy();
           return;
         }
-        mounted = payment;
+        mounted.push(payment);
         payRef.current = { stripe, elements };
         setNote('');
       } catch {
@@ -110,12 +125,12 @@ export default function CheckoutPage() {
     })();
     return () => {
       dead = true;
-      mounted?.destroy();
+      mounted.forEach((element) => element.destroy());
       payRef.current = null;
     };
   }, []);
 
-  async function pay() {
+  confirmRef.current = async () => {
     const current = payRef.current;
     if (!current || !saved || paying) return;
     setPaying(true);
@@ -134,6 +149,10 @@ export default function CheckoutPage() {
     }
     const intentId = result.paymentIntent?.id || '';
     router.replace(`/order/${saved.orderId}?paid=1${intentId ? `&payment_intent=${encodeURIComponent(intentId)}` : ''}`);
+  };
+
+  async function pay() {
+    await confirmRef.current();
   }
 
   async function fallback(session: Saved) {
@@ -181,7 +200,15 @@ export default function CheckoutPage() {
               <Fee label="total" value={dollars(saved.totalCents)} strong />
             </View>
           ) : saved ? <Fee label="total" value={dollars(saved.totalCents)} strong /> : null}
-          <View nativeID="payment-element" style={{ marginTop: 22, minHeight: 180 }} />
+          <View nativeID="express-checkout" style={{ marginTop: 18, minHeight: expressOn ? 48 : 0 }} />
+          {expressOn ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: colors.hair }} />
+              <Text style={meta}>or pay with card</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: colors.hair }} />
+            </View>
+          ) : null}
+          <View nativeID="payment-element" style={{ marginTop: expressOn ? 8 : 22, minHeight: 180 }} />
           {note ? <Text style={errorText}>{note}</Text> : null}
           <Pressable
             accessibilityRole="button"

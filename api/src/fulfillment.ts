@@ -71,6 +71,22 @@ export function digitsZip(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, 5);
 }
 
+/** The day and window the shopper will actually get. A delivery label that is not a route day uses the route day. */
+export function shownWhen(input: {
+  fulfillment: string;
+  windowLabel?: string;
+  routeSlots?: { label: string }[];
+}): string {
+  const mode = input.fulfillment === 'delivery' ? 'delivery' : 'pickup';
+  const slots = input.routeSlots || [];
+  let label = String(input.windowLabel || '').trim();
+  if (mode === 'delivery' && slots.length) {
+    const match = slots.find((slot) => slot.label === label);
+    label = match ? match.label : slots[0].label;
+  }
+  return `${mode} ${label}`.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 export function pickupChoiceLabel(option: PickupOption): string {
   const when = option.windows.length ? option.windows.join(', ') : option.schedule;
   return [option.name, when].filter(Boolean).join(' · ').toLowerCase();

@@ -8,7 +8,7 @@ import { IconChevron, IconPin } from '../src/components/icons';
 import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
-import { digitsZip, pickupCardLine, pickupChoiceLabel, shownCheckoutTotals } from '../../api/src/fulfillment';
+import { digitsZip, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
 import { isNativeShell, shopOrigin } from '../../api/src/nativeLinks';
 import { openUrl } from '../src/lib/nativeShell';
 import { TurnstileField } from '../src/components/SiteExtras';
@@ -107,6 +107,7 @@ export default function Bag() {
     setChoseDelivery(false);
     store.setAllFulfillment('pickup');
   }, [quote?.route?.matched, quote?.route?.pickupOnly]);
+  const choiceKey = groups.map((group) => `${group.farmId}:${group.choice.fulfillment}:${group.choice.windowLabel}`).join('|');
   useEffect(() => {
     if (!routeSlots.length) return;
     const labels = new Set(routeSlots.map((slot) => slot.label));
@@ -115,7 +116,7 @@ export default function Bag() {
         store.setWindow(group.farmId, routeSlots[0].label);
       }
     }
-  }, [routeKey]);
+  }, [routeKey, choiceKey]);
   const sameMode = groups.length > 0 && groups.every((group) => group.choice.fulfillment === groups[0].choice.fulfillment);
   const things = store.lines.length;
   useEffect(() => {
@@ -159,12 +160,15 @@ export default function Bag() {
         merchandiseCents: shown.merchandiseCents,
         deliveryFeeCents: shown.deliveryFeeCents,
         platformFeeCents: shown.platformFeeCents,
-        summary: groups.map((group) => ({
-          line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${group.choice.fulfillment} ${group.choice.windowLabel || ''}`.replace(/\s+/g, ' ').trim(),
-          name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
-          farm: group.farmName.toLowerCase(),
-          when: `${group.choice.fulfillment} ${group.choice.windowLabel || ''}`.replace(/\s+/g, ' ').trim(),
-        })),
+        summary: groups.map((group) => {
+          const when = bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route);
+          return {
+            line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
+            name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
+            farm: group.farmName.toLowerCase(),
+            when,
+          };
+        }),
       };
       try { sessionStorage.setItem('mainz.checkout', JSON.stringify(pack)); } catch { /* checkout can still use the redirect */ }
       if (pack.clientSecret && Platform.OS === 'web') {
@@ -228,11 +232,7 @@ export default function Bag() {
         ) : (
           <View>
             <Text style={note}>
-              {ownFarm.farmName.toLowerCase()} · {delivering
-                ? `delivery ${ownFarm.choice.windowLabel || 'thursday'}`
-                : (ownOptions.find((option) => pickupChoiceLabel(option) === ownFarm.choice.windowLabel)
-                  ? pickupCardLine(ownOptions.find((option) => pickupChoiceLabel(option) === ownFarm.choice.windowLabel)!)
-                  : 'pickup')}
+              {ownFarm.farmName.toLowerCase()} · {bagWhen(delivering ? 'delivery' : ownFarm.choice.fulfillment, ownFarm.choice.windowLabel, quote?.route)}
             </Text>
             <Money money={shown} delivering={delivering} />
             {formError ? <Text style={errText}>{formError}</Text> : null}
@@ -361,10 +361,7 @@ export default function Bag() {
                       {group.farmName.toLowerCase()} · {group.farmCity.toLowerCase()}
                     </Text>
                     <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray }}>
-                      {[
-                        quote?.route?.matched && group.offersDelivery ? `delivery ${(quote.route.slots?.[0]?.label || '').split(',')[0]}` : '',
-                        group.offersPickup ? `pickup ${group.pickupSummary}` : '',
-                      ].filter(Boolean).join(' · ')}
+                      {bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route)}
                     </Text>
                   </View>
                   {!hasOwnPickup && !sameMode && group.offersPickup && group.offersDelivery && routeMatched ? (
@@ -411,6 +408,14 @@ export default function Bag() {
       </Wrap>
     </Shell>
   );
+}
+
+function bagWhen(fulfillment: string, windowLabel: string, route?: { matched?: boolean; slots?: { label: string }[] } | null): string {
+  return shownWhen({
+    fulfillment,
+    windowLabel,
+    routeSlots: route?.matched ? route.slots || [] : [],
+  });
 }
 
 function groupCart(lines: CartLine[], choices: Record<string, FarmChoice>) {

@@ -14,6 +14,9 @@ import { SetupGuide } from '../src/components/SetupGuide';
 import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components/payFeed';
 import { colors, useLayout } from '../src/theme';
 
+type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
+type PackDay = { label: string; bags: number; packed: number; orders: PackOrder[] };
+
 const TOKEN_KEY = 'mainz.farmToken';
 
 type Owned = {
@@ -66,6 +69,7 @@ export default function Dashboard() {
   const [message, setMessage] = useState('');
   const [orders, setOrders] = useState<{ foods: string; keepCents: number; line: string; when?: string; status?: string }[]>([]);
   const [orderNote, setOrderNote] = useState('');
+  const [packDays, setPackDays] = useState<PackDay[]>([]);
 
   useEffect(() => {
     const fromLink = typeof params.token === 'string' ? params.token : '';
@@ -88,6 +92,9 @@ export default function Dashboard() {
     api<{ orders: { foods: string; keepCents: number; line: string; when?: string; status?: string }[]; note: string }>('/api/farm/orders', { headers: { 'x-farm-token': token } })
       .then((next) => { setOrders(next.orders); setOrderNote(next.note); })
       .catch(() => setOrders([]));
+    api<{ days: PackDay[] }>('/api/farm/pack', { headers: { 'x-farm-token': token } })
+      .then((next) => setPackDays(next.days || []))
+      .catch(() => setPackDays([]));
     api<Me>('/api/farm/me', { headers: { 'x-farm-token': token } })
       .then((data) => {
         setMe(data);
@@ -107,6 +114,26 @@ export default function Dashboard() {
     }, 200);
     return () => clearTimeout(timer);
   }, [query]);
+
+  async function togglePacked(order: PackOrder) {
+    const nextPacked = !order.packed;
+    setPackDays((days) => days.map((day) => {
+      const orders = day.orders.map((row) => row.id === order.id ? { ...row, packed: nextPacked } : row);
+      return { ...day, orders, packed: orders.filter((row) => row.packed).length };
+    }));
+    try {
+      const next = await api<{ days: PackDay[] }>('/api/farm/pack', {
+        method: 'POST',
+        headers: { 'x-farm-token': token },
+        body: JSON.stringify({ orderFarmId: order.id, packed: nextPacked }),
+      });
+      setPackDays(next.days || []);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'could not save that bag.');
+      const next = await api<{ days: PackDay[] }>('/api/farm/pack', { headers: { 'x-farm-token': token } }).catch(() => null);
+      if (next) setPackDays(next.days || []);
+    }
+  }
 
   async function refresh() {
     const data = await api<Me>('/api/farm/me', { headers: { 'x-farm-token': token } });
@@ -195,7 +222,7 @@ export default function Dashboard() {
 
   return (
     <Shell top="bar" title="your stand">
-      <Wrap style={{ paddingTop: desktop ? 56 : 20 }}>
+      <Wrap style={{ paddingTop: desktop ? 56 : 20, paddingBottom: 120 }}>
         <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
           {me ? (
             <>
@@ -209,6 +236,37 @@ export default function Dashboard() {
                   {!me.farm.bankConnected ? <Text style={quiet}>connect your bank when you're ready. or ask for a check.</Text> : null}
                 </View>
               ) : null}
+              <View style={{ width: '100%', marginTop: 28, alignItems: 'stretch' }}>
+                <Text style={packKicker}>pack list</Text>
+                {packDays.length === 0 ? <PayEmpty text="no bags to pack yet." /> : null}
+                {packDays.map((day) => (
+                  <View key={day.label} style={{ marginTop: 16 }}>
+                    <Text style={packDay}>{day.label} · {day.bags} bag{day.bags === 1 ? '' : 's'}</Text>
+                    <Text style={packMeta}>{day.packed} of {day.bags} packed</Text>
+                    {day.orders.map((order) => (
+                      <Pressable
+                        key={order.id}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: order.packed }}
+                        accessibilityLabel={`${order.packed ? 'packed' : 'not packed'}, ${order.shopper}, ${order.items}`}
+                        onPress={() => { void togglePacked(order); }}
+                        style={packRow}
+                      >
+                        <View style={[box, order.packed ? boxOn : null]}>
+                          {order.packed ? <Text style={check}>✓</Text> : null}
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Text style={packName}>{order.shopper}</Text>
+                            <Text style={pill}>{order.fulfillment}</Text>
+                          </View>
+                          <Text style={packMeta}>{order.items || 'items coming'}</Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ))}
+              </View>
               <View nativeID="guide-bank" style={{ width: '100%', marginTop: 36, alignItems: 'stretch' }}>
                 <PaySummary
                   label={orders.length === 0 || pendingPay > 0 ? 'coming monday' : 'paid'}
@@ -346,6 +404,15 @@ function ProductEditor({
 const farmName = { fontFamily: 'Inter' as const, fontSize: 28, fontWeight: '600' as const, letterSpacing: -0.6, color: colors.navy, textAlign: 'center' as const };
 const statusLine = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.peri, marginTop: 10, textAlign: 'center' as const };
 const kicker = { fontFamily: 'Inter' as const, fontSize: 11, fontWeight: '600' as const, letterSpacing: 1.6, textTransform: 'uppercase' as const, color: colors.navy, textAlign: 'center' as const };
+const packKicker = { fontFamily: 'Inter' as const, fontSize: 11, fontWeight: '600' as const, letterSpacing: 1.6, textTransform: 'uppercase' as const, color: colors.navy, textAlign: 'left' as const };
+const packDay = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
+const packName = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
+const packMeta = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 2, textAlign: 'left' as const };
+const packRow = { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.hair };
+const box = { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, marginTop: 1 };
+const boxOn = { backgroundColor: colors.navy };
+const check = { color: colors.cream, fontSize: 13, fontWeight: '700' as const, lineHeight: 16 };
+const pill = { fontFamily: 'Inter' as const, fontSize: 11, color: colors.navy, backgroundColor: colors.cream, borderRadius: 999, overflow: 'hidden' as const, paddingVertical: 3, paddingHorizontal: 8 };
 const foodName = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, marginTop: 14, textAlign: 'center' as const };
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 4 };
 const frame = { width: 168, height: 168, borderRadius: 22, overflow: 'hidden' as const, backgroundColor: colors.cream };
