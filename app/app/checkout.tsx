@@ -52,9 +52,10 @@ export default function CheckoutPage() {
         const embedded = stripe as typeof stripe & {
           initEmbeddedCheckout?: (options: { clientSecret: string }) => Promise<{ mount: (location: string) => void; destroy: () => void }>;
         };
-        const start = embedded.initEmbeddedCheckout
-          ? embedded.initEmbeddedCheckout.bind(embedded)
-          : stripe.createEmbeddedCheckoutPage.bind(stripe);
+        const start = stripe.createEmbeddedCheckoutPage
+          ? stripe.createEmbeddedCheckoutPage.bind(stripe)
+          : embedded.initEmbeddedCheckout?.bind(embedded);
+        if (!start) throw new Error('embedded checkout is not ready');
         const checkout = await start({ clientSecret: session.clientSecret });
         if (dead) {
           checkout.destroy();
