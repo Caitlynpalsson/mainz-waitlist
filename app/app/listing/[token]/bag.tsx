@@ -57,7 +57,7 @@ export default function PreviewBag() {
       optionLabel: '',
       unit: line.unit,
     })),
-  }], { platformFeeBps: 500, deliveryFeeCents: 500 }), [bag.lines, bag.fulfillment, bag.windowLabel]);
+  }], { platformFeeBps: 1000, deliveryFeeCents: 500 }), [bag.lines, bag.fulfillment, bag.windowLabel]);
   const quoted = quote || local;
   const routeMatched = !!quote?.route?.matched;
   const delivering = showDeliveryFee(bag.fulfillment, routeMatched);

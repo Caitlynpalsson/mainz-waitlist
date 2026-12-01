@@ -614,11 +614,22 @@ async function checkout(env: Env, request: Request, body: CartBody): Promise<Res
   }
   const placed = await placeOrder(env, body);
   const data = await placed.json() as { order: { publicId: string } };
-  const session = await openCheckout(env, {
-    orderPublicId: data.order.publicId,
-    returnUrl: embeddedReturnUrl(origin, data.order.publicId),
-    embedded: true,
-  });
+  let session;
+  try {
+    session = await openCheckout(env, {
+      orderPublicId: data.order.publicId,
+      returnUrl: embeddedReturnUrl(origin, data.order.publicId),
+      embedded: true,
+    });
+    if (!session.clientSecret) throw new Error('embedded checkout did not start');
+  } catch {
+    session = await openCheckout(env, {
+      orderPublicId: data.order.publicId,
+      successUrl: `${origin}/order/${data.order.publicId}?paid=1`,
+      cancelUrl: `${origin}/bag`,
+      embedded: false,
+    });
+  }
   const shopperEmail = String(body.customer?.email || '');
   if (shopperEmail.includes('@')) {
     await emailFromEnv(env).sendOrderConfirmation({
@@ -1275,10 +1286,10 @@ function sortByDistance<T extends { milesAway: number | null; name: string }>(fa
 }
 
 function readRates(env: Env): Rates {
-  const bps = Number(env.PLATFORM_FEE_BPS || 500);
+  const bps = Number(env.PLATFORM_FEE_BPS || 1000);
   const delivery = Number(env.DELIVERY_FEE_CENTS || 500);
   return {
-    platformFeeBps: Number.isFinite(bps) ? bps : 500,
+    platformFeeBps: Number.isFinite(bps) ? bps : 1000,
     deliveryFeeCents: Number.isFinite(delivery) ? delivery : 500,
   };
 }

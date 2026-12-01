@@ -220,7 +220,7 @@ export function checkoutSessionFields(input: {
   const returnUrl = String(input.returnUrl || '');
   safeOrigin(returnUrl.replace('{CHECKOUT_SESSION_ID}', 'cs_test'));
   if (!returnUrl.includes('{CHECKOUT_SESSION_ID}')) throw new Error('return url required');
-  fields.ui_mode = 'embedded';
+  fields.ui_mode = 'embedded_page';
   fields.return_url = returnUrl;
   fields.redirect_on_completion = 'always';
   return fields;

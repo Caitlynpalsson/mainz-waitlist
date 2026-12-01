@@ -30,7 +30,7 @@ export type PricedGroup = {
 };
 
 export type Rates = {
-  /** Basis points. 500 = 5%. Applied per farm sub-order, then summed. */
+  /** Basis points. 1000 = 10%. Applied per farm sub-order, then summed. */
   platformFeeBps: number;
   /** Flat cents charged on a sub-order whose fulfillment is delivery. */
   deliveryFeeCents: number;

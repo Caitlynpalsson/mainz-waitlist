@@ -72,7 +72,7 @@ test('one checkout, then one transfer per farm, holding a farm that is not ready
     returnUrl: embeddedReturnUrl('https://preview.example', 'mz_sample01'),
   });
   assert.equal(fields.mode, 'payment');
-  assert.equal(fields.ui_mode, 'embedded');
+  assert.equal(fields.ui_mode, 'embedded_page');
   assert.equal(fields.return_url, 'https://preview.example/order/mz_sample01?paid=1&session_id={CHECKOUT_SESSION_ID}');
   assert.equal(fields.success_url, undefined);
   assert.equal(fields['payment_intent_data[transfer_group]'], 'mz_sample01');

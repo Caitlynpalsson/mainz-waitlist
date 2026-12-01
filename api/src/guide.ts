@@ -148,7 +148,7 @@ export const GUIDE_FAQS: GuideFaq[] = [
   {
     id: 'keep',
     q: 'how much do i keep?',
-    a: 'you keep 90% of your food sales. we keep 10%. shoppers pay the 5% and delivery on top. that 5% is not taken from you again.',
+    a: 'you keep 100% of your food price. we do not take a fee from the farm. shoppers pay a 10% service fee and delivery. your rep\'s 3% comes from our cut, not yours.',
     audiences: ['farm'],
   },
   {
@@ -172,7 +172,7 @@ export const GUIDE_FAQS: GuideFaq[] = [
   {
     id: 'rep',
     q: 'how much do reps earn?',
-    a: "reps earn 3% of what their farms sell, for as long as those farms sell. it comes from our cut, not from the farm. shoppers do not pay a rep.",
+    a: "reps earn 3% of the food their farms sell, for as long as those farms sell. it comes from the main course service fee, not from the farm. shoppers do not pay a rep.",
     audiences: ['farm', 'rep'],
   },
 ];

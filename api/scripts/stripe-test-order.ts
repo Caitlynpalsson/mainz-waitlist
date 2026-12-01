@@ -62,8 +62,8 @@ if (!key.startsWith('sk_test_')) {
 const secret = assertStripeTestKey(key);
 const orderId = `mz_sample_${[...crypto.getRandomValues(new Uint8Array(4))].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 const foodCents = 2000;
-const transferCents = farmTransferAmountCents(foodCents, { percent: 10, flatCents: 0 });
-if (transferCents !== 1800) fail('expected a transfer of 1800 cents on 2000 cents of food');
+const transferCents = farmTransferAmountCents(foodCents, { percent: 0, flatCents: 0 });
+if (transferCents !== 2000) fail('expected a transfer of 2000 cents on 2000 cents of food');
 
 async function stripeJson(method: string, path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(`https://api.stripe.com/${path}`, {
@@ -239,8 +239,8 @@ const checked = await stripe('GET', `transfers/${encodeURIComponent(transferId)}
 const destination = typeof checked.destination === 'string'
   ? checked.destination
   : String((checked.destination as { id?: string } | undefined)?.id || '');
-if (destination !== accountId || Number(checked.amount) !== 1800 || checked.transfer_group !== orderId) {
-  problem = 'the transfer did not land 1800 cents on the sample account';
+if (destination !== accountId || Number(checked.amount) !== 2000 || checked.transfer_group !== orderId) {
+  problem = 'the transfer did not land 2000 cents on the sample account';
 }
 if (!problem) say(`transfer: ${transferId} ${transferCents} usd to ${destination}`);
 } catch (error) {

@@ -128,7 +128,7 @@ Wasatch Dairy is pending on purpose. It does not show in browse until an admin a
 
 ## Fees
 
-- Transaction fee: 5% of each farm's food subtotal, rounded to the nearest cent, then added up. The setting is `PLATFORM_FEE_BPS` (`500` means 5%).
+- Service fee: 10% of each farm's food subtotal, rounded to the nearest cent, then added up. The setting is `PLATFORM_FEE_BPS` (`1000` means 10%).
 - Delivery fee: $5.00 for each farm sub-order the shopper marks as delivery. Pickup is free. The setting is `DELIVERY_FEE_CENTS` (`500`).
 
 Those two settings are what the shopper sees. They are separate from the Stripe transfer split.
@@ -137,7 +137,7 @@ Stock is checked (you cannot ask for more than the number listed) but it is not 
 
 ## Stripe test checkout
 
-One bag can include food from many farms. The shopper pays once, in Stripe test mode. After `checkout.session.completed` or `payment_intent.succeeded`, the Worker creates one transfer per farm. The transfer group is the order id. The amount is that farm's food subtotal minus `PLATFORM_FEE_PERCENT` and `PLATFORM_FEE_FLAT_CENTS`. Those are `10` and `0`, so the farm is paid 90% of the food subtotal. They do not change the 5% or the $5 the shopper sees. Delivery stays with the platform. A rep's 3% (`REP_COMMISSION_PERCENT` in admin settings) comes out of that 10%, and it is recorded on each paid order with no end date.
+One bag can include food from many farms. The shopper pays once, in Stripe test mode. After `checkout.session.completed` or `payment_intent.succeeded`, the Worker creates one transfer per farm. The transfer group is the order id. The amount is that farm's food subtotal minus `PLATFORM_FEE_PERCENT` and `PLATFORM_FEE_FLAT_CENTS`. Those are `0` and `0` for launch, so the farm is transferred 100% of the food subtotal. They do not change the 10% service fee or the $5 the shopper sees. Delivery stays with the platform. A rep's 3% (`REP_COMMISSION_PERCENT` in admin settings) is 3% of the food subtotal, taken from the service fee, and it is recorded on each paid order with no end date. It is not subtracted from the farm transfer.
 
 If a farm's connected account cannot charge and pay out yet, that share is stored as a pending transfer and sent when the account is ready.
 

@@ -50,7 +50,7 @@ test('the helper walks one farm step at a time and remembers a rep tap', () => {
 
 test('faq search stays on the canned answers and never names a farm phone', async () => {
   const fees = searchFaqs('farm', 'keep');
-  assert.equal(fees.some((item) => item.a.includes('90%')), true);
+  assert.equal(fees.some((item) => item.a.includes('100%')), true);
   assert.equal(searchFaqs('farm', 'monday')[0].a.includes('1 to 3 days'), true);
   assert.equal(searchFaqs('farm', 'bank')[0].a.includes('secured by stripe'), true);
   assert.equal(searchFaqs('farm', 'check')[0].a.toLowerCase().includes('rather get a check'), true);

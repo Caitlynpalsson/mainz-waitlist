@@ -114,7 +114,7 @@ export const CALL_QUESTIONS = [
 export const CALL_SHARE = [
   'you set your own products and prices.',
   'you choose pickup, delivery, or both.',
-  'we keep 10% of what you sell. you keep the rest. delivery orders also have a delivery fee.',
+  'you keep 100% of your food price. shoppers pay a 10% service fee and delivery. your rep\'s 3% comes from our cut, not yours.',
   'we take your product photos and set up your storefront for you.',
 ];
 

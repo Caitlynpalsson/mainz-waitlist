@@ -38,11 +38,14 @@ test('commission is unset until staff save a rate', () => {
   assert.equal(commissionCents(2000, 10), 200);
   assert.equal(DEFAULT_REP_PERCENT, 3);
   const sales = 1900;
-  const platformHold = sales - farmTransferAmountCents(sales, { percent: 10, flatCents: 0 });
+  const farmTransfer = farmTransferAmountCents(sales, { percent: 0, flatCents: 0 });
+  const shopperFee = Math.round((sales * 1000) / 10000);
   const repShare = commissionCents(sales, DEFAULT_REP_PERCENT);
-  assert.equal(platformHold, 190);
+  assert.equal(farmTransfer, sales);
+  assert.equal(shopperFee, 190);
   assert.equal(repShare, 57);
-  assert.equal((repShare || 0) < platformHold, true);
+  assert.equal((repShare || 0) < shopperFee, true);
+  assert.equal((repShare || 0) < farmTransfer, true);
   assert.equal(RATE_COMING, 'rate coming soon');
 });
 

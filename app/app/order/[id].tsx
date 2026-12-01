@@ -112,9 +112,6 @@ export default function OrderPage() {
               <Row k="service fee" v={dollars(order.platformFeeCents)} />
               <Row k="total" v={dollars(order.totalCents)} />
               <Text style={{ fontFamily: 'Inter', color: colors.gray, marginTop: 18, textAlign: 'center' }}>
-                shoppers pay the 5% and delivery. your rep's 3% comes from our cut, not yours.
-              </Text>
-              <Text style={{ fontFamily: 'Inter', color: colors.gray, marginTop: 10, textAlign: 'center' }}>
                 if something's off, we'll make it right with you, then settle with that farm.
               </Text>
               <View style={{ marginTop: 24 }}>

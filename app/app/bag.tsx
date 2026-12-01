@@ -43,7 +43,7 @@ export default function Bag() {
       optionLabel: line.optionLabel,
       unit: line.unit,
     })),
-  })), { platformFeeBps: 500, deliveryFeeCents: 500 }), [groups]);
+  })), { platformFeeBps: 1000, deliveryFeeCents: 500 }), [groups]);
   const money = quote || {
     merchandiseCents: local.merchandiseCents,
     deliveryFeeCents: local.deliveryFeeCents,
@@ -458,7 +458,7 @@ function Money({ money, delivering }: { money: { merchandiseCents: number; deliv
       <Pressable accessibilityRole="button" accessibilityLabel="what is the service fee" onPress={() => setWhy((open) => !open)}>
         <Fee label="service fee" value={dollars(money.platformFeeCents)} />
       </Pressable>
-      {why ? <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.gray }}>shoppers pay the 5% and delivery. your rep's 3% comes from our cut, not yours.</Text> : null}
+      {why ? <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.gray }}>a 10% service fee on the food price. delivery is separate.</Text> : null}
       <Hair />
       <Fee label="total" value={dollars(money.totalCents)} strong />
     </View>

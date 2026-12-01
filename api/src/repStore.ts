@@ -294,7 +294,7 @@ async function readPercent(env: Env): Promise<number | null> {
   return parseCommissionPercent(row.value);
 }
 
-/** One row per farm on a paid order. The rate is stored on the row. Nothing expires. */
+/** One row per farm on a paid order. 3% of the food subtotal, from our service fee. Not subtracted from the farm transfer, even when PLATFORM_FEE_PERCENT is 0. */
 export async function recordRepLedger(env: Env, orderId: number): Promise<void> {
   const percent = (await readPercent(env)) ?? DEFAULT_REP_PERCENT;
   const rows = await env.DB.prepare(

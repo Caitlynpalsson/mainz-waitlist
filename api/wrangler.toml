@@ -15,13 +15,13 @@ migrations_dir = "migrations"
 crons = ["*/15 * * * *"]
 
 [vars]
-# Shown at checkout. 500 basis points = 5% of each farm's food subtotal.
-PLATFORM_FEE_BPS = "500"
+# Shown at checkout. 1000 basis points = 10% service fee on each farm's food subtotal.
+PLATFORM_FEE_BPS = "1000"
 # Shown at checkout. Charged once per farm sub-order the shopper marks as delivery.
 DELIVERY_FEE_CENTS = "500"
-# Stripe transfer split only. Not the 5% the shopper sees.
-# 10 means the farm transfer is the food subtotal minus 10%. Flat stays 0.
-PLATFORM_FEE_PERCENT = "10"
+# Stripe transfer split only. Not the service fee the shopper sees.
+# 0 means the farm is transferred 100% of the food subtotal. Flat stays 0.
+PLATFORM_FEE_PERCENT = "0"
 PLATFORM_FEE_FLAT_CENTS = "0"
 # Public shop hosts where checkout stays closed. Preview hosts are not listed.
 CHECKOUT_CLOSED_HOSTS = "themaincoursemarket.com,www.themaincoursemarket.com"

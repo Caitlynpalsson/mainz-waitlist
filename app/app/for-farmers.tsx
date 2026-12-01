@@ -9,7 +9,7 @@ const steps = [
   'you choose pickup, delivery or both.',
   'you pick a food. we add a photo.',
   'we help you find customers.',
-  'we keep 10% of each sale. you keep the rest. delivery has its own fee.',
+  'you keep 100% of your food price. shoppers pay a service fee. your rep\'s 3% comes from our cut, not yours.',
 ];
 
 export default function ForFarmers() {

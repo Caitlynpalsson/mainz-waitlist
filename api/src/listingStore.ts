@@ -80,7 +80,7 @@ type ProductRow = {
   sort_order: number;
 };
 
-const PREVIEW_RATES = { platformFeeBps: 500, deliveryFeeCents: 500 };
+const PREVIEW_RATES = { platformFeeBps: 1000, deliveryFeeCents: 500 };
 
 /** Read-only price check for a draft. Does not write an order, a fee, or a payment. */
 export async function previewListingQuote(env: Env, token: string, body: Record<string, unknown>): Promise<Response> {
