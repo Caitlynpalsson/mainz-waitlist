@@ -1,0 +1,27 @@
+name = "mainz-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Replace database_id after `npx wrangler d1 create mainz`.
+# The placeholder is enough for `wrangler dev` on this machine.
+[[d1_databases]]
+binding = "DB"
+database_name = "mainz"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+# Close delivery runs every 15 minutes. A run confirms at its cutoff, or sooner from the admin button.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+# Shown at checkout. 1000 basis points = 10% service fee on each farm's food subtotal.
+PLATFORM_FEE_BPS = "1000"
+# Shown at checkout. Charged once per farm sub-order the shopper marks as delivery.
+DELIVERY_FEE_CENTS = "500"
+# Stripe transfer split only. Not the service fee the shopper sees.
+# 0 means the farm is transferred 100% of the food subtotal. Flat stays 0.
+PLATFORM_FEE_PERCENT = "0"
+PLATFORM_FEE_FLAT_CENTS = "0"
+# Public shop hosts where checkout stays closed. Preview hosts are not listed.
+CHECKOUT_CLOSED_HOSTS = "themaincoursemarket.com,www.themaincoursemarket.com"
