@@ -26,38 +26,25 @@ type Saved = {
 };
 
 const appearance = {
-  theme: 'stripe' as const,
+  theme: 'flat' as const,
   variables: {
     colorPrimary: '#14213D',
-    colorBackground: '#FFFFFF',
+    colorBackground: '#FFFDF8',
     colorText: '#14213D',
-    colorDanger: '#FF1E1E',
-    colorTextSecondary: '#4A5164',
-    colorTextPlaceholder: '#8A8F9C',
+    colorDanger: '#B3261E',
+    colorTextSecondary: '#4A5568',
+    colorTextPlaceholder: '#6B7280',
     fontFamily: 'Inter, sans-serif',
     borderRadius: '12px',
     spacingUnit: '4px',
+    fontSizeBase: '16px',
   },
   rules: {
-    '.Input': {
-      border: '1px solid rgba(20,33,61,0.16)',
-      boxShadow: 'none',
-      backgroundColor: '#FFFFFF',
-    },
-    '.Input:focus': {
-      border: '1px solid #14213D',
-      boxShadow: 'none',
-    },
-    '.Tab': {
-      border: '1px solid rgba(20,33,61,0.12)',
-      boxShadow: 'none',
-      backgroundColor: '#FFFFFF',
-    },
-    '.Tab--selected': {
-      borderColor: '#14213D',
-      boxShadow: 'none',
-    },
-    '.Label': { fontWeight: '500' },
+    '.Label': { fontWeight: '600', fontSize: '13px' },
+    '.Input': { border: '1px solid #E3DBC8', padding: '14px 12px', boxShadow: 'none' },
+    '.Input:focus': { border: '1px solid #14213D', boxShadow: '0 0 0 1px #14213D' },
+    '.Tab': { border: '1px solid #E3DBC8', boxShadow: 'none' },
+    '.Tab--selected': { borderColor: '#14213D', boxShadow: 'none' },
   },
 };
 
@@ -97,8 +84,10 @@ export default function CheckoutPage() {
         if (!stripe || dead) throw new Error('stripe.js did not load');
         const elements = stripe.elements({ clientSecret: session.clientSecret, appearance });
         const express = elements.create('expressCheckout', {
+          buttonHeight: 48,
           buttonType: { applePay: 'buy', googlePay: 'buy' },
-          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'auto' },
+          layout: { maxColumns: 1, maxRows: 3 },
+          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'auto', klarna: 'never' },
         });
         express.on('ready', (event) => {
           const methods = event.availablePaymentMethods;
@@ -108,7 +97,10 @@ export default function CheckoutPage() {
         express.on('confirm', () => { void confirmRef.current(); });
         express.mount('#express-checkout');
         mounted.push(express);
-        const payment = elements.create('payment', { layout: 'tabs' });
+        const payment = elements.create('payment', {
+          layout: 'tabs',
+          paymentMethodOrder: ['card', 'us_bank_account', 'cashapp'],
+        });
         payment.mount('#payment-element');
         payment.on('ready', () => { if (!dead) setReady(true); });
         if (dead) {
@@ -182,55 +174,68 @@ export default function CheckoutPage() {
   const showFees = saved?.merchandiseCents != null;
 
   return (
-    <Shell top="bar" title="checkout">
-      <Wrap style={{ paddingTop: desktop ? 36 : 8 }}>
+    <Shell
+      top="bar"
+      title="checkout"
+      dock={desktop ? undefined : <PayButton ready={ready} paying={paying} total={saved ? dollars(saved.totalCents) : ''} onPress={() => { void pay(); }} />}
+    >
+      <Wrap style={{ paddingTop: desktop ? 36 : 8, paddingBottom: 88 }}>
         <View style={{ maxWidth: 440, width: '100%', alignSelf: 'center' }}>
-          {rows.map((row) => (
-            <View key={row.line} style={{ marginTop: 14 }}>
-              <Text style={item}>{row.name || row.line}</Text>
-              {row.farm || row.when ? <Text style={meta}>{[row.farm, row.when].filter(Boolean).join(' · ').toLowerCase()}</Text> : null}
-              {row.note ? <Text style={meta}>{row.note}</Text> : null}
-            </View>
-          ))}
-          {saved && showFees ? (
-            <View style={{ marginTop: 18 }}>
-              <Fee label="food" value={dollars(saved.merchandiseCents || 0)} />
-              {(saved.deliveryFeeCents || 0) > 0 ? <Fee label="delivery" value={dollars(saved.deliveryFeeCents || 0)} /> : null}
-              <Fee label="service fee" value={dollars(saved.platformFeeCents || 0)} />
-              <View style={hair} />
-              <Fee label="total" value={dollars(saved.totalCents)} strong />
-            </View>
-          ) : saved ? <Fee label="total" value={dollars(saved.totalCents)} strong /> : null}
-          <View nativeID="express-checkout" style={{ marginTop: 18, minHeight: expressOn ? 48 : 0 }} />
+          <View style={recap}>
+            {rows.map((row) => (
+              <View key={row.line} style={{ marginTop: 8 }}>
+                <Text style={item}>{row.name || row.line}</Text>
+                {row.farm || row.when ? <Text style={meta}>{[row.farm, row.when].filter(Boolean).join(' · ').toLowerCase()}</Text> : null}
+                {row.note ? <Text style={meta}>{row.note}</Text> : null}
+              </View>
+            ))}
+            {saved && showFees ? (
+              <View style={{ marginTop: 16 }}>
+                <Fee label="food" value={dollars(saved.merchandiseCents || 0)} />
+                {(saved.deliveryFeeCents || 0) > 0 ? <Fee label="delivery" value={dollars(saved.deliveryFeeCents || 0)} /> : null}
+                <Fee label="service fee" value={dollars(saved.platformFeeCents || 0)} />
+                <View style={hair} />
+                <Fee label="total" value={dollars(saved.totalCents)} strong />
+              </View>
+            ) : saved ? <Fee label="total" value={dollars(saved.totalCents)} strong /> : null}
+          </View>
+          {expressOn ? <Text style={eyebrow}>express checkout</Text> : null}
+          <View nativeID="express-checkout" style={{ marginTop: expressOn ? 8 : 0, minHeight: expressOn ? 48 : 0 }} />
           {expressOn ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: colors.hair }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 24 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: '#E3DBC8' }} />
               <Text style={meta}>or pay with card</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: colors.hair }} />
+              <View style={{ flex: 1, height: 1, backgroundColor: '#E3DBC8' }} />
             </View>
           ) : null}
-          <View nativeID="payment-element" style={{ marginTop: expressOn ? 8 : 22, minHeight: 180 }} />
-          {note ? <Text style={errorText}>{note}</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            disabled={!ready || paying}
-            onPress={() => { void pay(); }}
-            style={{
-              marginTop: 18,
-              minHeight: 52,
-              borderRadius: 12,
-              backgroundColor: colors.navy,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: !ready || paying ? 0.45 : 1,
-            }}
-          >
-            <Text style={buttonText}>{paying ? 'paying...' : `pay ${saved ? dollars(saved.totalCents) : ''}`}</Text>
-          </Pressable>
-          <Text style={secure}>secured by stripe</Text>
+          <View style={recap}>
+            <View nativeID="payment-element" style={{ minHeight: 180 }} />
+          </View>
+          {note ? <Text accessibilityLiveRegion="polite" style={errorText}>{note}</Text> : null}
+          <Text style={secure}>payments by stripe. your farmer gets paid directly.</Text>
+          {desktop ? <View style={{ marginTop: 16 }}><PayButton ready={ready} paying={paying} total={saved ? dollars(saved.totalCents) : ''} onPress={() => { void pay(); }} /></View> : null}
         </View>
       </Wrap>
     </Shell>
+  );
+}
+
+function PayButton({ ready, paying, total, onPress }: { ready: boolean; paying: boolean; total: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={!ready || paying}
+      onPress={onPress}
+      style={{
+        minHeight: 52,
+        borderRadius: 14,
+        backgroundColor: !ready || paying ? '#EFE8D6' : colors.navy,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={[buttonText, !ready || paying ? { color: '#6B7280' } : null]}>{paying ? 'processing…' : `pay ${total}`}</Text>
+    </Pressable>
   );
 }
 
@@ -243,6 +248,8 @@ function Fee({ label, value, strong = false }: { label: string; value: string; s
   );
 }
 
+const recap = { backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: '#E3DBC8', borderRadius: 16, padding: 16, marginTop: 16 };
+const eyebrow = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, letterSpacing: 1.2, textTransform: 'uppercase' as const, color: '#4A5568', marginTop: 24 };
 const item = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
 const meta = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'left' as const, marginTop: 2 };
 const hair = { height: 1, backgroundColor: colors.hair, marginTop: 12 };

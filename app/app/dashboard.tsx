@@ -9,10 +9,11 @@ import { dollars } from '../src/lib/money';
 import { prepareFarmerPhoto } from '../src/lib/uploadPhoto';
 import type { CatalogFood, Windows } from '../src/lib/types';
 import { udafType } from '../../api/src/review';
-import { farmGuideFacts } from '../../api/src/guide';
-import { SetupGuide } from '../src/components/SetupGuide';
+import { FARM_STEPS, farmGuideFacts } from '../../api/src/guide';
 import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components/payFeed';
 import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handoff';
+import { parseCutoff, storeCutoff } from '../../api/src/schedule';
+import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
 import { colors, useLayout } from '../src/theme';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
@@ -76,6 +77,8 @@ export default function Dashboard() {
   const [packDays, setPackDays] = useState<PackDay[]>([]);
   const [handoff, setHandoff] = useState<Handoff>(emptyHandoff());
   const [cutoff, setCutoff] = useState('');
+  const [standTab, setStandTab] = useState<'orders' | 'payouts' | 'setup'>('orders');
+  const [savingWays, setSavingWays] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   useEffect(() => {
     const fromLink = typeof params.token === 'string' ? params.token : '';
@@ -125,16 +128,20 @@ export default function Dashboard() {
 
   async function saveHandoff() {
     setMessage('');
+    setSavingWays('saving');
     try {
       await api('/api/farm/me', {
         method: 'PATCH',
         headers: { 'x-farm-token': token },
         body: JSON.stringify({ handoffs: handoff, orderCutoff: cutoff }),
       });
-      setMessage('saved.');
+      setSavingWays('saved');
+      setMessage('ways saved. shoppers can see them now.');
       await refresh();
+      setTimeout(() => setSavingWays('idle'), 1500);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'could not save.');
+      setSavingWays('idle');
+      setMessage(err instanceof Error ? err.message : 'could not save. try again.');
     }
   }
 
@@ -246,6 +253,18 @@ export default function Dashboard() {
     }
   }
 
+  const facts = me ? farmGuideFacts({
+    name: me.farm.name,
+    town: me.farm.city,
+    story: me.farm.bio,
+    photo: me.products.some((product) => product.photos.some((photo) => !photo.isStock)) || me.farm.profilePhoto ? 'yours' : '',
+    pricedProducts: me.products.filter((product) => product.priceCents > 0).length,
+    bankConnected: !!me.farm.bankConnected,
+    approvalStarted: me.farm.status === 'approved' || me.farm.active,
+  }) : null;
+  const done = facts ? Object.values(facts).filter(Boolean).length : 0;
+  const nextStep = facts ? FARM_STEPS.find((step) => !facts[step.id as keyof typeof facts]) : null;
+  const unpacked = packDays.reduce((sum, day) => sum + Math.max(0, day.bags - day.packed), 0);
   const pendingPay = orders.filter((order) => order.status !== 'paid').reduce((sum, order) => sum + order.keepCents, 0);
   const paidPay = orders.filter((order) => order.status === 'paid').reduce((sum, order) => sum + order.keepCents, 0);
   const schedule = !me ? '' : [
@@ -263,55 +282,88 @@ export default function Dashboard() {
           {me ? (
             <>
               <Text style={farmName}>{me.farm.name.toLowerCase()}</Text>
-              <Text style={statusLine}>{me.farm.status === 'approved' ? (me.farm.active ? 'on the shop' : 'approved, still hidden') : 'in review'}</Text>
-              {(!me.products.length || !(me.farm.offersPickup || me.farm.offersDelivery) || !me.farm.bankConnected) ? (
-                <View style={{ width: '100%', marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: colors.cream }}>
-                  <Text style={farmName}>let's finish your stand</Text>
-                  {!me.products.length ? <Text style={quiet}>add the foods and prices you sell.</Text> : null}
-                  {!(me.farm.offersPickup || me.farm.offersDelivery) ? <Text style={quiet}>pick pickup days, delivery days, or both.</Text> : null}
-                  {!me.farm.bankConnected ? <Text style={quiet}>connect your bank when you're ready. or ask for a check.</Text> : null}
+              <View style={{ marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: me.farm.active ? polish.sageBg : polish.sand }}>
+                <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: me.farm.active ? polish.sage : polish.ink2 }}>
+                  {me.farm.status === 'approved' ? (me.farm.active ? 'live' : 'approved, still hidden') : 'in review'}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: polish.sand, borderRadius: 12, padding: 4, width: '100%' }}>
+                {(['orders', 'payouts', 'setup'] as const).map((item) => (
+                  <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: standTab === item }} onPress={() => setStandTab(item)} style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: standTab === item ? polish.card : 'transparent' }}>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: '600', color: polish.ink }}>
+                      {item}{item === 'orders' && unpacked ? ` · ${unpacked}` : ''}{item === 'setup' && done < 5 ? ` ${done}/5` : ''}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {standTab === 'orders' && done < 5 ? (
+                <View style={progressCard}>
+                  <Text style={packKicker}>finish setup · {done} of 5</Text>
+                  <ProgressBar value={done} max={5} />
+                  <Text style={packName}>{nextStep?.action || 'you are set'}</Text>
+                  <Text style={packMeta}>you keep 100% of your food price.</Text>
+                  <Pressable onPress={() => setStandTab('setup')} style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: polish.ink }}>see all steps</Text>
+                  </Pressable>
                 </View>
               ) : null}
-              <View style={{ width: '100%', marginTop: 28, alignItems: 'stretch' }}>
+              {standTab === 'setup' ? (
+              <View style={{ width: '100%', marginTop: 32, alignItems: 'stretch' }}>
                 <Text style={packKicker}>how shoppers get it</Text>
-                <Text style={packMeta}>turn on one or more. details can wait.</Text>
+                <Text style={packMeta}>turn on the ways you already do it. details can wait.</Text>
                 {HANDOFF_ROWS.map((row) => {
                   const on = handoff[row.id].on;
                   return (
-                    <View key={row.id} style={{ marginTop: 12 }}>
-                      <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={() => setHandoff(toggleOn(handoff, row.id))}>
-                        <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: on ? colors.navy : colors.gray, textAlign: 'left' }}>{on ? 'on · ' : ''}{row.title}</Text>
-                      </Pressable>
-                      {on && row.id === 'home_delivery' ? (
-                        <Pressable onPress={() => setHandoff({ ...handoff, home_delivery: { ...handoff.home_delivery, cooler: !handoff.home_delivery.cooler } })}>
-                          <Text style={packMeta}>{handoff.home_delivery.cooler ? 'on · leave a cooler in a shady spot' : 'remind them to leave a cooler out'}</Text>
-                        </Pressable>
-                      ) : null}
+                    <View key={row.id} style={[methodCard, on ? { borderColor: polish.ink, borderWidth: 1.5 } : null]}>
+                      <SwitchRow title={row.title} subtitle={row.subtitle} on={on} onPress={() => setHandoff(toggleOn(handoff, row.id))} />
                       {on ? row.fields.map((field) => (
-                        <TextInput
+                        <LabeledField
                           key={field.key}
+                          label={field.label}
                           value={field.value(handoff)}
-                          onChangeText={(value) => setHandoff(setField(handoff, row.id, field.key, value))}
                           placeholder={field.placeholder}
-                          placeholderTextColor={colors.gray}
-                          style={fieldInput}
+                          onChangeText={(value) => setHandoff(setField(handoff, row.id, field.key, value))}
+                          keyboardType={field.key === 'fee' || field.key === 'minimum' ? 'decimal-pad' : 'default'}
                         />
                       )) : null}
+                      {on && row.id === 'home_delivery' ? (
+                        <SwitchRow title="shoppers can leave a cooler out" subtitle="shown when the bag has cold food." on={handoff.home_delivery.cooler} onPress={() => setHandoff({ ...handoff, home_delivery: { ...handoff.home_delivery, cooler: !handoff.home_delivery.cooler } })} />
+                      ) : null}
                     </View>
                   );
                 })}
-                <TextInput value={cutoff} onChangeText={setCutoff} placeholder="order cutoff, like sun 6 pm" placeholderTextColor={colors.gray} style={fieldInput} />
-                <View style={{ marginTop: 12 }}>
-                  <PrimaryButton label="save ways" onPress={() => { void saveHandoff(); }} />
+                <View style={methodCard}>
+                  <Text style={packKicker}>order cutoff</Text>
+                  <Text style={packMeta}>shoppers see this as "order by …". it applies to every day.</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                    {['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((day) => (
+                      <Pressable key={day} onPress={() => setCutoff(storeCutoff(day, cutoffTime(cutoff)))} style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: cutoffDay(cutoff) === day ? polish.ink : polish.card, borderWidth: 1, borderColor: polish.hairline }}>
+                        <Text style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: '600', color: cutoffDay(cutoff) === day ? '#fff' : polish.ink }}>{day}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <LabeledField label="time" value={cutoffTime(cutoff)} placeholder="6:00 pm" onChangeText={(value) => setCutoff(storeCutoff(cutoffDay(cutoff), value))} />
+                  <Text style={{ fontFamily: 'Inter', fontSize: 13, color: polish.sage, marginTop: 8 }}>shoppers will see: "{cutoff ? `order by ${cutoff}` : 'order by sun 6 pm'}"</Text>
+                </View>
+                {me.products.some((product) => product.farmPickupOnly) && (handoff.home_delivery.on || handoff.host_drop.on) ? (
+                  <Text style={packMeta}>raw milk stays farm pickup only even with delivery on.</Text>
+                ) : null}
+                <View style={{ marginTop: 16 }}>
+                  <PrimaryButton label={savingWays === 'saving' ? 'saving…' : savingWays === 'saved' ? 'saved' : 'save ways'} onPress={() => { void saveHandoff(); }} disabled={savingWays === 'saving'} />
                 </View>
               </View>
-              <View style={{ width: '100%', marginTop: 28, alignItems: 'stretch' }}>
+              ) : null}
+              {standTab === 'orders' ? (
+              <View style={{ width: '100%', marginTop: 32, alignItems: 'stretch' }}>
                 <Text style={packKicker}>pack list</Text>
                 {packDays.length === 0 ? <PayEmpty text="no bags to pack yet." /> : null}
                 {packDays.map((day) => (
                   <View key={day.label} style={{ marginTop: 16 }}>
                     <Text style={packDay}>{day.label} · {day.bags} bag{day.bags === 1 ? '' : 's'}</Text>
-                    <Text style={packMeta}>{day.packed} of {day.bags} packed</Text>
+                    <View style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: day.packed === day.bags && day.bags > 0 ? polish.sageBg : polish.ink, borderRadius: 999, paddingHorizontal: 8, minHeight: 24, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: day.packed === day.bags && day.bags > 0 ? polish.sage : '#fff' }}>{day.packed === day.bags && day.bags > 0 ? 'all packed' : `${day.packed} of ${day.bags} packed`}</Text>
+                    </View>
+                    <ProgressBar value={day.packed} max={day.bags} />
                     {day.orders.map((order, index) => (
                       <View key={order.id}>
                       {index === 0 || day.orders[index - 1].fulfillment !== order.fulfillment ? <Text style={[packMeta, { marginTop: 8 }]}>{order.fulfillment}</Text> : null}
@@ -326,10 +378,7 @@ export default function Dashboard() {
                           {order.packed ? <Text style={check}>✓</Text> : null}
                         </View>
                         <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <Text style={packName}>{order.shopper}</Text>
-                            <Text style={pill}>{order.fulfillment}</Text>
-                          </View>
+                          <Text style={[packName, order.packed ? { color: polish.ink2 } : null]}>{order.shopper}</Text>
                           <Text style={packMeta}>{order.items || 'items coming'}</Text>
                         </View>
                       </Pressable>
@@ -338,12 +387,14 @@ export default function Dashboard() {
                   </View>
                 ))}
               </View>
-              <View nativeID="guide-bank" style={{ width: '100%', marginTop: 36, alignItems: 'stretch' }}>
+              ) : null}
+              {standTab === 'payouts' ? (
+              <View nativeID="guide-bank" style={{ width: '100%', marginTop: 32, alignItems: 'stretch' }}>
                 <PaySummary
                   label={orders.length === 0 || pendingPay > 0 ? 'coming monday' : 'paid'}
                   figure={orders.length ? dollars(pendingPay > 0 ? pendingPay : paidPay) : nextMondayLabel()}
                   money={orders.length > 0}
-                  pill={me.farm.bankConnected ? 'every monday' : 'connect bank'}
+                  pill={me.farm.bankConnected ? 'ready' : 'bank not connected'}
                   line={orderNote || "you keep 100% of your food price. your rep's 3% comes from our cut."}
                 />
                 {orders.length === 0 ? <PayEmpty text="no orders yet. your first monday will show up here." /> : null}
@@ -358,12 +409,9 @@ export default function Dashboard() {
                   />
                 ))}
               </View>
-              <Pressable onPress={() => saveFarm({ offersPickup: !me.farm.offersPickup })}>
-                <Text style={[quiet, { marginTop: 22 }]}>{how}</Text>
-              </Pressable>
-              <Pressable onPress={() => saveFarm({ offersDelivery: !me.farm.offersDelivery })}>
-                {schedule ? <Text style={quiet}>{schedule}</Text> : null}
-              </Pressable>
+              ) : null}
+              {standTab === 'setup' ? (
+              <>
               <Text nativeID="guide-products" style={[kicker, { marginTop: 48 }]}>your food</Text>
               {me.products.map((product) => (
                 <ProductEditor key={product.id} product={product} onSave={savePrice} onPhoto={replacePhoto} onPickupOnly={setPickupOnly} />
@@ -393,6 +441,8 @@ export default function Dashboard() {
                   </View>
                 </View>
               ) : null}
+              </>
+              ) : null}
             </>
           ) : (
             <>
@@ -411,22 +461,6 @@ export default function Dashboard() {
           {message ? <Text style={[quiet, { color: colors.navy, marginTop: 16 }]}>{message}</Text> : null}
         </View>
       </Wrap>
-      {me && token ? (
-        <SetupGuide
-          audience="farm"
-          accountId={token}
-          facts={farmGuideFacts({
-            name: me.farm.name,
-            town: me.farm.city,
-            story: me.farm.bio,
-            photo: me.products.some((product) => product.photos.some((photo) => !photo.isStock)) || me.farm.profilePhoto ? 'yours' : '',
-            pricedProducts: me.products.filter((product) => product.priceCents > 0).length,
-            bankConnected: !!me.farm.bankConnected,
-            approvalStarted: me.farm.status === 'approved' || me.farm.active,
-          })}
-          hrefFor={(stepId) => `/dashboard?guide=${stepId}`}
-        />
-      ) : null}
     </Shell>
   );
 }
@@ -462,6 +496,7 @@ function ProductEditor({
       <TextInput value={stock} onChangeText={setStock} placeholder="how many left" placeholderTextColor={colors.gray} style={input} keyboardType="number-pad" />
       <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!product.farmPickupOnly }} onPress={() => onPickupOnly(product)} style={{ marginTop: 8 }}>
         <Text style={quiet}>{product.farmPickupOnly ? 'farm pickup only · on' : 'farm pickup only'}</Text>
+        <Text style={quiet}>required for raw milk. blocks delivery and porch drops.</Text>
       </Pressable>
       <Pressable onPress={() => onSave(product, price, stock)} style={{ marginTop: 12 }}>
         <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.navy, fontWeight: '600' }}>save</Text>
@@ -484,8 +519,8 @@ const packKicker = { fontFamily: 'Inter' as const, fontSize: 11, fontWeight: '60
 const packDay = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
 const packName = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
 const packMeta = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 2, textAlign: 'left' as const };
-const packRow = { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.hair };
-const box = { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, marginTop: 1 };
+const packRow = { minHeight: 64, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.hair };
+const box = { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const };
 const boxOn = { backgroundColor: colors.navy };
 const check = { color: colors.cream, fontSize: 13, fontWeight: '700' as const, lineHeight: 16 };
 const pill = { fontFamily: 'Inter' as const, fontSize: 11, color: colors.navy, backgroundColor: colors.cream, borderRadius: 999, overflow: 'hidden' as const, paddingVertical: 3, paddingHorizontal: 8 };
@@ -493,38 +528,49 @@ const foodName = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600'
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 4 };
 const frame = { width: 168, height: 168, borderRadius: 22, overflow: 'hidden' as const, backgroundColor: colors.cream };
 const input = { fontFamily: 'Inter' as const, fontSize: 15, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 8, width: '100%' as const };
-const fieldInput = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textAlign: 'left' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 8, marginTop: 4, width: '100%' as const };
+const methodCard = { marginTop: 12, backgroundColor: polish.card, borderWidth: 1, borderColor: polish.hairline, borderRadius: 16, padding: 16 };
+const progressCard = { width: '100%' as const, marginTop: 24, backgroundColor: polish.card, borderWidth: 1, borderColor: polish.hairline, borderRadius: 16, padding: 16, alignItems: 'flex-start' as const };
 
-const HANDOFF_ROWS: { id: HandoffId; title: string; fields: { key: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
-  { id: 'farm_stand', title: 'farm stand', fields: [
-    { key: 'hours', placeholder: 'hours, like wed-sat 10-6', value: (row) => row.farm_stand.hours },
-    { key: 'address', placeholder: 'address', value: (row) => row.farm_stand.address },
-    { key: 'note', placeholder: 'where to go', value: (row) => row.farm_stand.note },
+const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { key: string; label: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
+  { id: 'farm_stand', title: 'farm stand', subtitle: 'shoppers stop by during set hours', fields: [
+    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am–1pm', value: (row) => row.farm_stand.hours },
+    { key: 'address', label: 'farm address', placeholder: '4100 S 1700 W, Spanish Fork', value: (row) => row.farm_stand.address },
+    { key: 'note', label: 'directions for shoppers', placeholder: 'end of the lane, past the red barn', value: (row) => row.farm_stand.note },
   ] },
-  { id: 'self_serve', title: 'self-serve fridge', fields: [
-    { key: 'spot', placeholder: 'spot', value: (row) => row.self_serve.spot },
-    { key: 'note', placeholder: 'how to open it', value: (row) => row.self_serve.note },
+  { id: 'self_serve', title: 'self-serve fridge', subtitle: 'grab-and-go, honor system', fields: [
+    { key: 'spot', label: 'where is it?', placeholder: 'porch fridge by the gate', value: (row) => row.self_serve.spot },
+    { key: 'note', label: 'how do shoppers get in?', placeholder: 'code is on the lid', value: (row) => row.self_serve.note },
   ] },
-  { id: 'host_drop', title: 'porch drop', fields: [
-    { key: 'site', placeholder: 'host name', value: (row) => row.host_drop.site },
-    { key: 'window', placeholder: 'wed 2-6 pm', value: (row) => row.host_drop.window },
-    { key: 'address', placeholder: 'address, shown after they order', value: (row) => row.host_drop.address },
+  { id: 'host_drop', title: 'porch drop', subtitle: 'a neighbor host, in a set window', fields: [
+    { key: 'window', label: 'drop day and window', placeholder: 'wed 2–6 pm', value: (row) => row.host_drop.window },
+    { key: 'site', label: 'host area', placeholder: 'Orem, Lakeview', value: (row) => row.host_drop.site },
+    { key: 'address', label: 'address, hidden until they order', placeholder: 'shown after the order', value: (row) => row.host_drop.address },
   ] },
-  { id: 'market_hub', title: 'market or lot', fields: [
-    { key: 'name', placeholder: 'market or lot', value: (row) => row.market_hub.name },
-    { key: 'hours', placeholder: 'day and hours', value: (row) => row.market_hub.hours },
-    { key: 'note', placeholder: 'booth or truck', value: (row) => row.market_hub.note },
+  { id: 'market_hub', title: 'market or lot', subtitle: 'a booth or a parking-lot meetup', fields: [
+    { key: 'name', label: 'where', placeholder: 'Provo Farmers Market, booth 12', value: (row) => row.market_hub.name },
+    { key: 'hours', label: 'day and time', placeholder: 'sat 9am–1pm', value: (row) => row.market_hub.hours },
+    { key: 'note', label: 'booth or truck', placeholder: 'look for the white tent', value: (row) => row.market_hub.note },
   ] },
-  { id: 'home_delivery', title: 'home delivery', fields: [
-    { key: 'day', placeholder: 'zone day', value: (row) => row.home_delivery.day },
-    { key: 'window', placeholder: 'window', value: (row) => row.home_delivery.window },
-    { key: 'fee', placeholder: 'delivery fee in dollars, blank keeps $5', value: (row) => row.home_delivery.feeCents == null ? '' : (row.home_delivery.feeCents / 100).toFixed(2) },
-    { key: 'minimum', placeholder: 'minimum in dollars, optional', value: (row) => row.home_delivery.minimumCents == null ? '' : (row.home_delivery.minimumCents / 100).toFixed(2) },
+  { id: 'home_delivery', title: 'home delivery', subtitle: 'you bring it to their door', fields: [
+    { key: 'day', label: 'delivery day', placeholder: 'thu', value: (row) => row.home_delivery.day },
+    { key: 'window', label: 'areas you deliver', placeholder: 'Spanish Fork, Payson', value: (row) => row.home_delivery.window },
+    { key: 'fee', label: 'delivery fee', placeholder: '5.00', value: (row) => row.home_delivery.feeCents == null ? '' : (row.home_delivery.feeCents / 100).toFixed(2) },
+    { key: 'minimum', label: 'minimum order', placeholder: 'optional', value: (row) => row.home_delivery.minimumCents == null ? '' : (row.home_delivery.minimumCents / 100).toFixed(2) },
   ] },
-  { id: 'meetup', title: 'meet-up', fields: [
-    { key: 'window', placeholder: "short window, or we'll text a time", value: (row) => row.meetup.window },
+  { id: 'meetup', title: 'meet-up', subtitle: 'a quick handoff. you text a time.', fields: [
+    { key: 'window', label: 'meet-up window or note', placeholder: "we'll text you a time", value: (row) => row.meetup.window },
   ] },
 ];
+
+function cutoffDay(raw: string): string {
+  const parsed = parseCutoff(raw);
+  return parsed && 'weekday' in parsed ? parsed.weekday : 'sun';
+}
+
+function cutoffTime(raw: string): string {
+  const parsed = parseCutoff(raw);
+  return parsed && 'time' in parsed ? parsed.time : '6 pm';
+}
 
 function toggleOn(handoff: Handoff, id: HandoffId): Handoff {
   const current = handoff[id];

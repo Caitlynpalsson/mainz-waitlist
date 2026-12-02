@@ -3,12 +3,13 @@ import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Shell } from '../src/components/chrome';
 import { InfoStep, WhereStep, asPickupOptions } from '../src/components/whereStep';
-import { Cap, FoodImage, Hair, Pill, PrimaryButton, Qty, Segment, Wrap } from '../src/components/ui';
+import { Cap, FoodImage, Hair, Pill, PrimaryButton, Qty, Wrap } from '../src/components/ui';
 import { IconChevron, IconPin } from '../src/components/icons';
 import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
 import { digitsZip, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
+import { formatFulfillment } from '../../api/src/schedule';
 import { isNativeShell, shopOrigin } from '../../api/src/nativeLinks';
 import { openUrl } from '../src/lib/nativeShell';
 import { TurnstileField } from '../src/components/SiteExtras';
@@ -117,7 +118,6 @@ export default function Bag() {
       }
     }
   }, [routeKey, choiceKey]);
-  const sameMode = groups.length > 0 && groups.every((group) => group.choice.fulfillment === groups[0].choice.fulfillment);
   const things = store.lines.length;
   useEffect(() => {
     const host = typeof window !== 'undefined' ? window.location.hostname : '';
@@ -162,8 +162,8 @@ export default function Bag() {
         platformFeeCents: shown.platformFeeCents,
         summary: groups.map((group) => {
           const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
-          const when = quoted?.methodLabel || bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route);
-          const note = [quoted?.instructions, quoted?.cooler, quoted?.cutoff].filter(Boolean).join(' ');
+          const when = scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quoted?.cutoff, quote?.route);
+          const note = [quoted?.instructions, quoted?.cooler].filter(Boolean).join(' ');
           return {
             line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
             name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
@@ -244,7 +244,7 @@ export default function Bag() {
             {checkoutOpen ? (placeInDock ? null : (
               <View style={{ marginTop: 18 }}>
                 <PrimaryButton
-                  label={placing ? 'placing…' : `place order · ${dollars(shown.totalCents)}`}
+                  label={placing ? 'placing…' : `continue to payment · ${dollars(shown.totalCents)}`}
                   disabled={!things || placing}
                   onPress={place}
                 />
@@ -258,15 +258,6 @@ export default function Bag() {
         )
       ) : (
         <>
-          {groups.length > 0 && sameMode && routeMatched ? (
-            <Segment
-              track={desktop ? colors.white : colors.cream}
-              value={groups[0].choice.fulfillment}
-              onChange={(value) => store.setAllFulfillment(value as Fulfillment)}
-              options={[{ value: 'pickup', label: 'pickup' }, { value: 'delivery', label: 'delivery' }]}
-            />
-          ) : null}
-          {quote?.route?.line ? <Text style={note}>{quote.route.line}</Text> : null}
           {!delivering ? (
             <TextInput
               value={digitsZip(store.cityZip) || store.cityZip}
@@ -279,7 +270,7 @@ export default function Bag() {
             />
           ) : null}
           {delivering ? (
-            <Text style={note}>delivery is $5 for thursday. if this route doesn't run, we'll refund the delivery fee.</Text>
+            <Text style={leftNote}>delivery is $5 for thursday. if this route doesn't run, we'll refund the delivery fee.</Text>
           ) : null}
           {delivering ? (
             <View style={address}>
@@ -314,7 +305,7 @@ export default function Bag() {
           {checkoutOpen ? (placeInDock ? null : (
             <View style={{ marginTop: 18 }}>
               <PrimaryButton
-                label={placing ? 'placing…' : `place order · ${dollars(shown.totalCents)}`}
+                label={placing ? 'placing…' : `continue to payment · ${dollars(shown.totalCents)}`}
                 disabled={!things || placing}
                 onPress={place}
               />
@@ -337,7 +328,7 @@ export default function Bag() {
       title="your bag"
       dock={placeInDock ? (
         <PrimaryButton
-          label={placing ? 'placing…' : `place order · ${dollars(shown.totalCents)}`}
+          label={placing ? 'placing…' : `continue to payment · ${dollars(shown.totalCents)}`}
           disabled={!things || placing}
           onPress={place}
         />
@@ -347,7 +338,7 @@ export default function Bag() {
         <View style={{ alignItems: 'center' }}>
           {desktop ? <Cap>your bag</Cap> : null}
           <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.gray, marginTop: desktop ? 10 : 0 }}>
-            {things === 0 ? 'nothing in here yet.' : `${things} thing${things === 1 ? '' : 's'} from ${groups.length} farm${groups.length === 1 ? '' : 's'}. one checkout.`}
+            {things === 0 ? 'nothing in here yet.' : `${things} item${things === 1 ? '' : 's'} from ${groups.length} farm${groups.length === 1 ? '' : 's'}`}
           </Text>
         </View>
         {things === 0 ? (
@@ -363,9 +354,6 @@ export default function Bag() {
                     <Text style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: '600', letterSpacing: 1.4, textTransform: 'uppercase', color: colors.gray }}>
                       {group.farmName.toLowerCase()} · {group.farmCity.toLowerCase()}
                     </Text>
-                    <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray }}>
-                      {quote?.groups?.find((item) => item.farmId === group.farmId)?.methodLabel || bagWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.route)}
-                    </Text>
                   </View>
                   {(quote?.groups?.find((item) => item.farmId === group.farmId)?.methods || []).length ? (
                     <View style={{ marginTop: 8 }}>
@@ -380,24 +368,17 @@ export default function Bag() {
                           />
                         ))}
                       </View>
-                      <Text style={{ fontFamily: 'Inter', fontSize: 12, lineHeight: 17, color: colors.ink, marginTop: 6 }}>
+                      <Text style={leftNote}>
                         {[
                           quote?.groups?.find((item) => item.farmId === group.farmId)?.instructions,
                           quote?.groups?.find((item) => item.farmId === group.farmId)?.cooler,
-                          quote?.groups?.find((item) => item.farmId === group.farmId)?.cutoff,
                         ].filter(Boolean).join(' ')}
                       </Text>
                     </View>
                   ) : null}
-                  {!hasOwnPickup && !sameMode && group.offersPickup && group.offersDelivery && routeMatched ? (
-                    <Segment
-                      track={colors.cream}
-                      value={group.choice.fulfillment}
-                      onChange={(value) => store.setFulfillment(group.farmId, value as Fulfillment)}
-                      options={[{ value: 'pickup', label: 'pickup' }, { value: 'delivery', label: 'delivery' }]}
-                    />
-                  ) : !hasOwnPickup && (pickupOnly || !group.offersPickup || !group.offersDelivery) ? (
-                    <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.ink }}>{pickupOnly ? 'pickup only' : `${group.choice.fulfillment} only`}</Text>
+                  <Text style={leftNote}>{scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quote?.groups?.find((item) => item.farmId === group.farmId)?.cutoff, quote?.route)}</Text>
+                  {!hasOwnPickup && !(quote?.groups?.find((item) => item.farmId === group.farmId)?.methods || []).length && (pickupOnly || !group.offersPickup || !group.offersDelivery) ? (
+                    <Text style={leftNote}>{pickupOnly ? 'pickup only' : `${group.choice.fulfillment} only`}</Text>
                   ) : null}
                   {hasOwnPickup ? null : (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -433,6 +414,22 @@ export default function Bag() {
       </Wrap>
     </Shell>
   );
+}
+
+function scheduleLine(
+  fulfillment: string,
+  windowLabel: string,
+  cutoff: string | undefined,
+  route?: { matched?: boolean; line?: string; slots?: { label: string }[] } | null,
+): string {
+  const when = bagWhen(fulfillment, windowLabel, route).replace(/^(delivery|pickup)\s+/, '');
+  const farmCutoff = cutoff || '';
+  const routeCutoff = route?.line?.match(/order by [^.]*/i)?.[0] || '';
+  return formatFulfillment({
+    kind: fulfillment === 'delivery' ? 'delivery' : 'pickup',
+    when,
+    cutoff: farmCutoff || routeCutoff,
+  }).line;
 }
 
 function bagWhen(fulfillment: string, windowLabel: string, route?: { matched?: boolean; slots?: { label: string }[] } | null): string {
@@ -526,7 +523,8 @@ function Field({ label, value, onChange, keyboardType }: { label: string; value:
 }
 
 const card = { width: '100%' as const, backgroundColor: colors.cream, borderRadius: 28, padding: 28 };
-const note = { fontFamily: 'Inter' as const, fontSize: 11, color: colors.gray, textAlign: 'center' as const, marginTop: 10 };
+const note = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: '#4A5568', textAlign: 'left' as const, marginTop: 8 };
+const leftNote = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: '#4A5568', textAlign: 'left' as const, marginTop: 8 };
 const address = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, backgroundColor: colors.white, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, marginTop: 16 };
 const addr1 = { fontFamily: 'Inter' as const, fontSize: 14, fontWeight: '500' as const, color: colors.navy, padding: 0 };
 const addr2 = { fontFamily: 'Inter' as const, fontSize: 12, color: colors.gray, padding: 0, marginTop: 2 };
