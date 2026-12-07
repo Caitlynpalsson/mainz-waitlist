@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOverlay } from '../lib/overlay';
 import { colors } from '../theme';
 import { usePlace } from '../lib/place';
 import { PrimaryButton } from './ui';
@@ -9,6 +10,7 @@ export function LocationSheet() {
   const place = usePlace();
   const [draft, setDraft] = useState('');
   const insets = useSafeAreaInsets();
+  useOverlay(place.open);
 
   return (
     <Modal visible={place.open} transparent animationType="fade" onRequestClose={place.closePicker}>

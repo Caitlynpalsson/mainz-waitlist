@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { setInstallBar, useOverlayOpen } from '../lib/overlay';
 import { colors } from '../theme';
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -7,6 +8,7 @@ type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ 
 export function InstallPrompt() {
   const [event, setEvent] = useState<PromptEvent | null>(null);
   const [hidden, setHidden] = useState(true);
+  const covered = useOverlayOpen();
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -23,8 +25,14 @@ export function InstallPrompt() {
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
-  if (hidden || Platform.OS !== 'web') return null;
-  if (!event && typeof window !== 'undefined' && !/iphone|ipad/i.test(window.navigator.userAgent)) return null;
+  const iphone = Platform.OS === 'web' && typeof window !== 'undefined' && /iphone|ipad/i.test(window.navigator.userAgent);
+  const visible = Platform.OS === 'web' && !hidden && !covered && (!!event || iphone);
+  useEffect(() => {
+    setInstallBar(visible);
+    return () => setInstallBar(false);
+  }, [visible]);
+
+  if (!visible) return null;
 
   function dismiss() {
     setHidden(true);
@@ -46,7 +54,7 @@ export function InstallPrompt() {
   );
 }
 
-const bar = { position: 'fixed' as 'absolute', left: 12, right: 12, bottom: 24, zIndex: 30, backgroundColor: colors.cream, borderRadius: 18, padding: 14, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const };
+const bar = { position: 'fixed' as 'absolute', left: 12, right: 12, bottom: 12, zIndex: 20, backgroundColor: colors.cream, borderRadius: 18, padding: 14, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const, borderWidth: 1, borderColor: 'rgba(20,33,61,0.08)' };
 const copy = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, flexGrow: 1 };
 const hint = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
 const button = { backgroundColor: colors.navy, borderRadius: 999, minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' as const };

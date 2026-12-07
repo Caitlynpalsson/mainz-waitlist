@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useInstallBar } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 import { usePlace } from '../lib/place';
 import { useStore } from '../lib/store';
@@ -40,10 +41,12 @@ export function Shell({
 }) {
   const { desktop } = useLayout();
   const insets = useSafeAreaInsets();
+  const installBar = useInstallBar();
   const tabs = !desktop && showTabs && !!tab;
   const tabSpace = tabs ? 8 + 56 + Math.max(insets.bottom, 12) : Math.max(insets.bottom, 0);
   const dockSpace = !desktop && dock ? 92 : 0;
-  const bottomPad = tabs || dock ? tabSpace + dockSpace + 48 : 32 + insets.bottom;
+  const installSpace = installBar ? 84 : 0;
+  const bottomPad = (tabs || dock ? tabSpace + dockSpace + 48 : 32 + insets.bottom) + installSpace;
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}

@@ -8,6 +8,7 @@ import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { isNativeShell, shopOrigin } from '../../api/src/nativeLinks';
 import { openUrl } from '../src/lib/nativeShell';
+import { useOverlay } from '../src/lib/overlay';
 import { colors, useLayout } from '../src/theme';
 
 const CHECKOUT_KEY = 'mainz.checkout';
@@ -50,6 +51,7 @@ const appearance = {
 
 export default function CheckoutPage() {
   const { desktop } = useLayout();
+  useOverlay(true);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [ready, setReady] = useState(false);
   const [expressOn, setExpressOn] = useState(false);

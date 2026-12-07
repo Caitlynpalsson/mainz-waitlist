@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { createPortal } from 'react-dom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
@@ -17,6 +18,7 @@ import {
   type GuideFacts,
   type GuideState,
 } from '../../../api/src/guide';
+import { useInstallBar, useOverlay } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 
 export function SetupGuide({
@@ -42,6 +44,8 @@ export function SetupGuide({
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState('');
   const [reply, setReply] = useState('');
+  const installBar = useInstallBar();
+  useOverlay(open);
 
   useEffect(() => {
     let live = true;
@@ -76,7 +80,7 @@ export function SetupGuide({
   if (!state) return null;
   const view = guideView(audience, facts, state);
   const faqs = searchFaqs(audience, ask);
-  const bottom = Math.max(insets.bottom, 12) + 12;
+  const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !open ? 76 : 0);
 
   function openStep(stepId: string) {
     const next = markGuideStep(state as GuideState, stepId, audience);
@@ -92,28 +96,28 @@ export function SetupGuide({
   }
 
   const pin = (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute';
-  return (
-    <View pointerEvents="box-none">
-      {open ? (
-        <View
-          accessibilityViewIsModal
-          accessibilityRole="summary"
-          accessibilityLabel="setup helper"
-          style={{
-            position: pin,
-            left: narrow ? 12 : undefined,
-            right: 12,
-            bottom,
-            width: narrow ? undefined : 380,
-            maxHeight: '78%',
-            zIndex: 40,
-            backgroundColor: colors.cream,
-            borderRadius: 24,
-            padding: 18,
-            borderWidth: 1,
-            borderColor: 'rgba(159,187,224,0.9)',
-          }}
-        >
+  const sheet = open ? (
+    <View pointerEvents="box-none" style={{ position: pin, top: 0, right: 0, bottom: 0, left: 0, zIndex: 80 }}>
+      <Pressable accessibilityLabel="close setup helper" onPress={() => setOpen(false)} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.28)' }} />
+      <View
+        accessibilityViewIsModal
+        accessibilityRole="summary"
+        accessibilityLabel="setup helper"
+        style={{
+          position: 'absolute',
+          left: narrow ? 0 : undefined,
+          right: narrow ? 0 : 16,
+          bottom: 0,
+          width: narrow ? '100%' : 420,
+          maxHeight: '86%',
+          zIndex: 2,
+          backgroundColor: colors.cream,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          overflow: 'hidden',
+        }}
+      >
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 18 + Math.max(insets.bottom, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={kicker}>setup {view.doneCount} of {view.total}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="close setup helper" onPress={() => setOpen(false)} hitSlop={8} style={hit}>
@@ -162,8 +166,15 @@ export function SetupGuide({
           <Pressable accessibilityRole="button" accessibilityLabel="hide setup helper" onPress={() => { save({ ...state, dismissed: true }); setOpen(false); }} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={quiet}>hide for now</Text>
           </Pressable>
-        </View>
-      ) : (
+        </ScrollView>
+      </View>
+    </View>
+  ) : null;
+  const pinned = Platform.OS === 'web' && typeof document !== 'undefined' && sheet ? createPortal(sheet, document.body) : sheet;
+  return (
+    <View pointerEvents="box-none">
+      {pinned}
+      {open ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={state.dismissed ? 'show setup helper' : `setup helper, ${view.doneCount} of ${view.total}`}

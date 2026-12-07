@@ -27,15 +27,26 @@ export function FarmAvatar({ photo, name, size = 72 }: { photo?: string | null; 
 
 export function FoodImage({ photo, name, width, height }: { photo: string; name: string; width: number; height: number }) {
   const source = photoSource(photo);
+  const [ready, setReady] = useState(false);
   if (!source) {
     const showMark = width >= 96 && height >= 72;
     return (
-      <View accessibilityLabel={name} style={{ width, height, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <View accessibilityLabel={name} style={{ width, height, overflow: 'hidden', backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
         {showMark ? <Text style={{ fontFamily: 'Inter', fontSize: 12, letterSpacing: -0.2, color: colors.peri, fontWeight: '600', textAlign: 'center' }}>the main course</Text> : null}
       </View>
     );
   }
-  return <Image source={source} style={{ width, height }} resizeMode="cover" accessibilityLabel={name} />;
+  return (
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: colors.cream }}>
+      <Image
+        source={source}
+        resizeMode="cover"
+        accessibilityLabel={name}
+        onLoad={() => setReady(true)}
+        style={{ width, height, opacity: ready ? 1 : 0 }}
+      />
+    </View>
+  );
 }
 
 export function ArchGallery({

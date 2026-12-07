@@ -16,6 +16,7 @@ import { farmGuideFacts } from '../../../../api/src/guide';
 import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
+import { useOverlay } from '../../../src/lib/overlay';
 
 type Product = { id?: number; name: string; priceCents: number; unit: string; photoKey: string; priceStatus?: string; availability?: string };
 type Food = { id: number; name: string; unit: string; photo: string };
@@ -583,6 +584,7 @@ function ConfirmSheet({
   onChanges: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  useOverlay(open);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -636,6 +638,7 @@ function DownSheet({
   onRemove: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  useOverlay(open);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
