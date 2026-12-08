@@ -28,6 +28,8 @@ export function SetupGuide({
   hrefFor,
   onOpen,
   answerer = cannedAnswerer(),
+  opened,
+  onOpenedChange,
 }: {
   audience: GuideAudience;
   accountId: string;
@@ -35,6 +37,9 @@ export function SetupGuide({
   hrefFor?: (stepId: string) => string;
   onOpen?: (stepId: string) => void;
   answerer?: GuideAnswerer;
+  /** When set, the card stays closed until the parent opens it. Saved steps are still restored. */
+  opened?: boolean;
+  onOpenedChange?: (open: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useLayout();
@@ -45,7 +50,9 @@ export function SetupGuide({
   const [ask, setAsk] = useState('');
   const [reply, setReply] = useState('');
   const installBar = useInstallBar();
-  useOverlay(open);
+  const controlled = onOpenedChange != null;
+  const shown = controlled ? !!opened : open;
+  useOverlay(shown);
 
   useEffect(() => {
     let live = true;
@@ -53,24 +60,30 @@ export function SetupGuide({
       if (!live) return;
       const next = readGuideState(raw, audience);
       setState(next);
-      setOpen(!next.dismissed);
+      if (!controlled) setOpen(!next.dismissed);
     }).catch(() => {
       if (!live) return;
       const next = readGuideState(null, audience);
       setState(next);
-      setOpen(!next.dismissed);
+      if (!controlled) setOpen(!next.dismissed);
     });
     return () => { live = false; };
-  }, [key, audience]);
+  }, [key, audience, controlled]);
+
+  function close() {
+    if (state) save({ ...state, dismissed: true });
+    if (controlled) onOpenedChange?.(false);
+    else setOpen(false);
+  }
 
   useEffect(() => {
-    if (!open || Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
+    if (!shown || Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') close();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [shown, state]);
 
   function save(next: GuideState) {
     setState(next);
@@ -80,7 +93,7 @@ export function SetupGuide({
   if (!state) return null;
   const view = guideView(audience, facts, state);
   const faqs = searchFaqs(audience, ask);
-  const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !open ? 76 : 0);
+  const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !shown ? 76 : 0);
 
   function openStep(stepId: string) {
     const next = markGuideStep(state as GuideState, stepId, audience);
@@ -96,9 +109,9 @@ export function SetupGuide({
   }
 
   const pin = (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute';
-  const sheet = open ? (
+  const sheet = shown ? (
     <View pointerEvents="box-none" style={{ position: pin, top: 0, right: 0, bottom: 0, left: 0, zIndex: 80 }}>
-      <Pressable accessibilityLabel="close setup helper" onPress={() => setOpen(false)} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.28)' }} />
+      <Pressable accessibilityLabel="close setup helper" onPress={close} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.28)' }} />
       <View
         accessibilityViewIsModal
         accessibilityRole="summary"
@@ -120,7 +133,7 @@ export function SetupGuide({
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 18 + Math.max(insets.bottom, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={kicker}>setup {view.doneCount} of {view.total}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="close setup helper" onPress={() => setOpen(false)} hitSlop={8} style={hit}>
+            <Pressable accessibilityRole="button" accessibilityLabel="close setup helper" onPress={close} hitSlop={8} style={hit}>
               <Text style={quiet}>close</Text>
             </Pressable>
           </View>
@@ -163,7 +176,7 @@ export function SetupGuide({
           <Pressable accessibilityRole="link" accessibilityLabel={`text the team at ${GUIDE_TEXT_US}`} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}>
             <Text style={link}>text the team {GUIDE_TEXT_US}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="hide setup helper" onPress={() => { save({ ...state, dismissed: true }); setOpen(false); }} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="hide setup helper" onPress={close} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={quiet}>hide for now</Text>
           </Pressable>
         </ScrollView>
@@ -174,7 +187,7 @@ export function SetupGuide({
   return (
     <View pointerEvents="box-none">
       {pinned}
-      {open ? null : (
+      {controlled || shown ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={state.dismissed ? 'show setup helper' : `setup helper, ${view.doneCount} of ${view.total}`}

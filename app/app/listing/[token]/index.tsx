@@ -78,6 +78,16 @@ export default function ListingApproval() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [productQuery, setProductQuery] = useState('');
   const [bankReady, setBankReady] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof params.guide === 'string' && params.guide) setGuideOpen(true);
+  }, [params.guide]);
+
+  function setGuide(next: boolean) {
+    setGuideOpen(next);
+    if (!next && params.guide) router.setParams({ guide: '' });
+  }
 
   function take(next: Listing, first: boolean) {
     setData(next);
@@ -408,7 +418,7 @@ export default function ListingApproval() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="this is my farm"
-                    onPress={() => { setOff(false); setDown(false); setFormError(''); setSheet(true); }}
+                    onPress={() => { setOff(false); setDown(false); setSheet(false); setFormError(''); setGuide(true); }}
                     style={confirmPill}
                   >
                     <Text style={confirmText}>this is my farm</Text>
@@ -440,7 +450,7 @@ export default function ListingApproval() {
                   <Text style={bannerBody}>we built this page for you from your website. it's yours. tap to make it official, change anything, or take it down anytime.</Text>
                   <TextUsLine style={bannerTextUs} />
                   <View style={{ marginTop: 16, width: '100%', maxWidth: 320 }}>
-                    <PrimaryButton label={busy ? 'saving…' : 'this is my farm, love it'} disabled={busy} onPress={() => startOnboarding()} />
+                    <PrimaryButton label="this is my farm" disabled={busy} onPress={() => setGuide(true)} />
                   </View>
                   <View style={bannerLinks}>
                     <Pressable onPress={() => openChange("what's off?")} accessibilityRole="button">
@@ -534,6 +544,8 @@ export default function ListingApproval() {
         <SetupGuide
           audience="farm"
           accountId={token}
+          opened={guideOpen}
+          onOpenedChange={setGuide}
           facts={farmGuideFacts({
             name: data.farmName,
             town: data.location,
