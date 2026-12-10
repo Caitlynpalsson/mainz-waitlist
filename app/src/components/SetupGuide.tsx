@@ -103,6 +103,24 @@ export function SetupGuide({
     if (href) router.push(href as never);
   }
 
+  const stepIndex = view.steps.findIndex((step) => step.id === view.current.id);
+  const following = view.steps[stepIndex + 1];
+
+  function goNext() {
+    if (!state) return;
+    const done = state.done.includes(view.current.id) ? state.done : [...state.done, view.current.id];
+    if (!following) {
+      save({ ...state, done, stepId: view.current.id, dismissed: true });
+      if (controlled) onOpenedChange?.(false);
+      else setOpen(false);
+      return;
+    }
+    save({ ...state, done, stepId: following.id, dismissed: false });
+    onOpen?.(following.id);
+    const href = hrefFor?.(following.id);
+    if (href) router.push(href as never);
+  }
+
   async function submitAsk() {
     const result = await answerer.answer({ audience, question: ask, stepId: view.current.id });
     setReply(result.text);
@@ -144,6 +162,9 @@ export function SetupGuide({
           >
             <View style={{ width: `${view.total ? (view.doneCount / view.total) * 100 : 0}%`, height: 6, backgroundColor: colors.peri }} />
           </View>
+          {view.steps.filter((step) => step.done).map((step) => (
+            <Text key={step.id} style={check} accessibilityLabel={`${step.title}, done`}>✓ {step.title}</Text>
+          ))}
           <Text style={title}>{view.complete ? 'you are set' : view.current.title}</Text>
           <Text style={body}>{view.complete ? 'nice work. text the team if a step feels stuck.' : view.current.tip}</Text>
           {view.complete ? null : (
@@ -151,13 +172,11 @@ export function SetupGuide({
               <Text style={actionText}>{view.current.action}</Text>
             </Pressable>
           )}
-          <View style={{ marginTop: 14 }}>
-            {view.steps.map((step) => (
-              <Pressable key={step.id} accessibilityRole="button" accessibilityState={{ selected: step.id === view.current.id }} accessibilityLabel={`${step.title}${step.done ? ', done' : ''}`} onPress={() => openStep(step.id)} style={{ paddingVertical: 6 }}>
-                <Text style={step.done ? done : item}>{step.done ? 'done' : 'next'} · {step.title}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {view.complete ? null : (
+            <Pressable accessibilityRole="button" accessibilityLabel={following ? 'next' : 'all set'} onPress={goNext} style={nextButton}>
+              <Text style={nextText}>{following ? 'next' : 'all set'}</Text>
+            </Pressable>
+          )}
           <TextInput
             value={ask}
             onChangeText={setAsk}
@@ -218,8 +237,9 @@ const title = { fontFamily: 'Inter' as const, fontSize: 22, fontWeight: '600' as
 const body = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 6 };
 const action = { marginTop: 12, backgroundColor: colors.navy, borderRadius: 999, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const actionText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.white };
-const item = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy };
-const done = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.gray };
+const nextButton = { marginTop: 10, minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const nextText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
+const check = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy, marginTop: 8 };
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
 const faq = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 8 };
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textDecorationLine: 'underline' as const };
