@@ -95,12 +95,21 @@ export function SetupGuide({
   const faqs = searchFaqs(audience, ask);
   const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !shown ? 76 : 0);
 
+  function goTo(href: string) {
+    const guide = new URL(href, 'https://themaincoursemarket.com').searchParams.get('guide');
+    if (guide) {
+      router.setParams({ guide });
+      return;
+    }
+    router.replace(href as never);
+  }
+
   function openStep(stepId: string) {
     const next = markGuideStep(state as GuideState, stepId, audience);
     save(next);
     onOpen?.(stepId);
     const href = hrefFor?.(stepId);
-    if (href) router.push(href as never);
+    if (href) goTo(href);
   }
 
   const stepIndex = view.steps.findIndex((step) => step.id === view.current.id);
@@ -118,7 +127,7 @@ export function SetupGuide({
     save({ ...state, done, stepId: following.id, dismissed: false });
     onOpen?.(following.id);
     const href = hrefFor?.(following.id);
-    if (href) router.push(href as never);
+    if (href) goTo(href);
   }
 
   async function submitAsk() {
@@ -167,7 +176,11 @@ export function SetupGuide({
           ))}
           <Text style={title}>{view.complete ? 'you are set' : view.current.title}</Text>
           <Text style={body}>{view.complete ? 'nice work. text the team if a step feels stuck.' : view.current.tip}</Text>
-          {view.complete ? null : (
+          {view.complete ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="all set" onPress={close} style={action}>
+              <Text style={actionText}>all set</Text>
+            </Pressable>
+          ) : (
             <Pressable accessibilityRole="button" accessibilityLabel={view.current.action} onPress={() => openStep(view.current.id)} style={action}>
               <Text style={actionText}>{view.current.action}</Text>
             </Pressable>
