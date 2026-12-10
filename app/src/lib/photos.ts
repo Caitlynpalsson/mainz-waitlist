@@ -1,4 +1,5 @@
 import { Image } from 'react-native';
+import { stockMatchKey } from '../../../api/src/stockMatch';
 
 // Each batch is a static map of catalog slug to its jpeg.
 // Add the next batch as its own object, then spread it into stock.
@@ -213,6 +214,27 @@ const farmChristiansen = {
   'christiansen-beef-roast': require('../../assets/photos/christiansen-beef-roast.jpg'),
 } as const;
 
+const fallback = {
+  'fallback-eggs': require('../../assets/photos/fallback/eggs.jpg'),
+  'fallback-honey': require('../../assets/photos/fallback/honey.jpg'),
+  'fallback-peaches': require('../../assets/photos/fallback/peaches.jpg'),
+  'fallback-apples': require('../../assets/photos/fallback/apples.jpg'),
+  'fallback-berries': require('../../assets/photos/fallback/berries.jpg'),
+  'fallback-milk': require('../../assets/photos/fallback/milk.jpg'),
+  'fallback-cheese': require('../../assets/photos/fallback/cheese.jpg'),
+  'fallback-beef': require('../../assets/photos/fallback/beef.jpg'),
+  'fallback-chicken': require('../../assets/photos/fallback/chicken.jpg'),
+  'fallback-pork': require('../../assets/photos/fallback/pork.jpg'),
+  'fallback-greens': require('../../assets/photos/fallback/greens.jpg'),
+  'fallback-tomatoes': require('../../assets/photos/fallback/tomatoes.jpg'),
+  'fallback-pumpkin': require('../../assets/photos/fallback/pumpkin.jpg'),
+  'fallback-bread': require('../../assets/photos/fallback/bread.jpg'),
+  'fallback-jam': require('../../assets/photos/fallback/jam.jpg'),
+  'fallback-flowers': require('../../assets/photos/fallback/flowers.jpg'),
+  'fallback-herbs': require('../../assets/photos/fallback/herbs.jpg'),
+  'fallback-produce': require('../../assets/photos/fallback/produce.jpg'),
+} as const;
+
 const stockFills = {
   'stock-ground-beef': require('../../assets/photos/stock-ground-beef.jpg'),
   'stock-steak': require('../../assets/photos/stock-steak.jpg'),
@@ -244,6 +266,7 @@ const stock = {
   ...farmKeeper,
   ...farmChristiansen,
   ...stockFills,
+  ...fallback,
 } as const;
 
 export type StockKey = keyof typeof stock;
@@ -253,6 +276,12 @@ export function photoSource(photo: string | null | undefined): number | { uri: s
   if (photo.startsWith('data:') || photo.startsWith('http')) return { uri: photo };
   if (photo in stock) return stock[photo as StockKey];
   return null;
+}
+
+/** A stand-in when the product has no photo of its own. */
+export function fallbackPhoto(name: string, category = ''): number {
+  const key = `fallback-${stockMatchKey(name, category)}` as StockKey;
+  return stock[key];
 }
 
 export function photoAspect(photo: string | null | undefined): number | null {

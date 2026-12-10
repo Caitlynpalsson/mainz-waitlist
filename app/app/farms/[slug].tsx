@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { CircleBack, Shell } from '../../src/components/chrome';
 import { FarmBelow } from '../../src/components/farmBelow';
@@ -27,6 +28,7 @@ export default function FarmPage() {
     slug && here.ready ? `/api/farms/${slug}?${originQuery(here.place)}` : null,
   );
   const { desktop, shopCols } = useLayout();
+  const insets = useSafeAreaInsets();
   const { follows, toggleFollow } = useStore();
   const [tab, setTab] = useState<'shop' | 'about' | 'reviews'>('shop');
   const [hideChrome, setHideChrome] = useState(false);
@@ -74,7 +76,7 @@ export default function FarmPage() {
         </View>
       ) : null}
     >
-      <Wrap style={{ paddingTop: desktop ? 28 : 8 }}>
+      <Wrap style={{ paddingTop: desktop ? 28 : insets.top + 72 }}>
         {desktop && farm && !searchOpen ? (
           <View style={{ alignItems: 'flex-end' }}>
             <ProductSearchIcon onPress={() => setSearchOpen(true)} />

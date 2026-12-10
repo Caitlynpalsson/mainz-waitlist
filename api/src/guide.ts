@@ -15,8 +15,8 @@ export type GuideStep = {
 
 export const FARM_STEPS: GuideStep[] = [
   { id: 'profile', title: 'your profile', tip: 'your name, your town, and one warm line about the farm.', action: 'fill in your profile' },
-  { id: 'photos', title: 'photos', tip: 'a real photo helps people trust you. a stock photo is fine until you have one.', action: 'check your photos' },
   { id: 'products', title: 'products and prices', tip: 'add what you sell and the price you set.', action: 'add a price' },
+  { id: 'photos', title: 'photos', tip: 'a real photo helps people trust you. a stock photo is fine until you have one.', action: 'check your photos' },
   { id: 'bank', title: 'connect your bank', tip: "stripe's secure page takes the bank. we never see those details. rather get a check? that works too.", action: 'connect my bank' },
   { id: 'approval', title: 'approval', tip: 'our team gives the page a look. approval is a process. it does not go live by itself.', action: 'see the approval step' },
 ];
@@ -123,12 +123,14 @@ export function guideView(audience: GuideAudience, facts: GuideFacts, state: Gui
   total: number;
   complete: boolean;
 } {
-  const steps = stepsFor(audience).map((step) => ({
-    ...step,
-    done: !!(facts as Record<string, boolean>)[step.id] || state.done.includes(step.id),
-  }));
-  const picked = steps.find((step) => step.id === state.stepId);
-  const current = (picked && !picked.done ? picked : null) || steps.find((step) => !step.done) || steps[steps.length - 1];
+  let earlierOpen = false;
+  const steps = stepsFor(audience).map((step) => {
+    const finished = !!(facts as Record<string, boolean>)[step.id] || state.done.includes(step.id);
+    const done = finished && !earlierOpen;
+    if (!finished) earlierOpen = true;
+    return { ...step, done };
+  });
+  const current = steps.find((step) => !step.done) || steps[steps.length - 1];
   const doneCount = steps.filter((step) => step.done).length;
   return { steps, current, doneCount, total: steps.length, complete: doneCount === steps.length };
 }

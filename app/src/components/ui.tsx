@@ -2,7 +2,7 @@ import { Children, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { colors, useLayout } from '../theme';
-import { photoSource } from '../lib/photos';
+import { fallbackPhoto, photoSource } from '../lib/photos';
 import { dollars, miles } from '../lib/money';
 import type { FarmCard, ProductCard, ProductPhoto } from '../lib/types';
 import { IconHeart, IconPin, IconTruck } from './icons';
@@ -26,16 +26,8 @@ export function FarmAvatar({ photo, name, size = 72 }: { photo?: string | null; 
 }
 
 export function FoodImage({ photo, name, width, height }: { photo: string; name: string; width: number; height: number }) {
-  const source = photoSource(photo);
+  const source = photoSource(photo) || fallbackPhoto(name);
   const [ready, setReady] = useState(false);
-  if (!source) {
-    const showMark = width >= 96 && height >= 72;
-    return (
-      <View accessibilityLabel={name} style={{ width, height, overflow: 'hidden', backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-        {showMark ? <Text style={{ fontFamily: 'Inter', fontSize: 12, letterSpacing: -0.2, color: colors.peri, fontWeight: '600', textAlign: 'center' }}>the main course</Text> : null}
-      </View>
-    );
-  }
   return (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: colors.cream }}>
       <Image
