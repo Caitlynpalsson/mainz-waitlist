@@ -20,9 +20,14 @@ import {
   markGuideStep,
   readGuideState,
   repGuideFacts,
+  FARM_FIELD_STOCK,
   PAGE_CATY_LINE,
+  SETUP_PAY_SECURE,
+  SETUP_PAY_TITLE,
   SHOPPER_PREVIEW_HEADING,
+  farmHeroPhoto,
   letterNote,
+  pageGuideNext,
   searchFaqs,
   setupLook,
   workersAiAnswerer,
@@ -105,6 +110,44 @@ test('the farm setup defaults to the tile page and the old sheet stays optional'
   assert.equal(blob.includes('\u2014'), false);
   assert.equal(/goes live/i.test(blob), false);
   assert.equal(/\b\d{3}-\d{3}-\d{4}\b/.test(blob), false);
+});
+
+test('next on the tile page stays on the tiles and a missing portrait uses the field', () => {
+  const ids = FARM_STEPS.map((step) => step.id);
+  const fromPhotos = pageGuideNext(ids, 'photos', ['profile', 'products']);
+  assert.equal(fromPhotos.leaveTiles, false);
+  assert.equal(fromPhotos.stepId, 'bank');
+  assert.deepEqual(fromPhotos.done, ['profile', 'products', 'photos']);
+  const fromBank = pageGuideNext(ids, 'bank', fromPhotos.done);
+  assert.equal(fromBank.stepId, 'approval');
+  assert.equal(fromBank.leaveTiles, false);
+  const sample = guideView('farm', {
+    profile: true,
+    products: true,
+    photos: true,
+    bank: false,
+    approval: true,
+  }, { dismissed: false, stepId: fromBank.stepId, done: fromBank.done });
+  assert.equal(sample.complete, true);
+  assert.equal(sample.current.id, 'approval');
+  const stillOpen = guideView('farm', {
+    profile: true,
+    products: true,
+    photos: true,
+    bank: false,
+    approval: false,
+  }, { dismissed: false, stepId: fromBank.stepId, done: fromPhotos.done.concat('bank') });
+  assert.equal(stillOpen.complete, false);
+  assert.equal(stillOpen.current.id, 'approval');
+  assert.equal(farmHeroPhoto(''), FARM_FIELD_STOCK);
+  assert.equal(farmHeroPhoto('placeholder'), FARM_FIELD_STOCK);
+  assert.equal(farmHeroPhoto('profile-gilgen-farm'), 'profile-gilgen-farm');
+  assert.equal(SETUP_PAY_TITLE, 'How do you want to get paid?');
+  assert.equal(SETUP_PAY_SECURE, 'Secured by Stripe.');
+  const pay = `${SETUP_PAY_TITLE} ${SETUP_PAY_SECURE}`;
+  assert.equal(pay.includes('\u2014'), false);
+  assert.equal(/goes live/i.test(pay), false);
+  assert.equal(/we never see your bank details/i.test(pay), false);
 });
 
 test('a workers ai binding can plug in later and the app does not call it', async () => {

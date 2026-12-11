@@ -12,6 +12,7 @@ import {
   guideStorageKey,
   guideView,
   markGuideStep,
+  pageGuideNext,
   readGuideState,
   type GuideAnswerer,
   type GuideAudience,
@@ -131,6 +132,14 @@ export function SetupGuide({
 
   function goNext() {
     if (!state) return;
+    if (look === 'page') {
+      const advanced = pageGuideNext(view.steps.map((step) => step.id), view.current.id, state.done);
+      save({ ...state, done: advanced.done, stepId: advanced.stepId, dismissed: false });
+      const href = hrefFor?.(advanced.stepId);
+      const guide = href ? new URL(href, 'https://themaincoursemarket.com').searchParams.get('guide') : null;
+      if (guide) router.setParams({ guide });
+      return;
+    }
     const done = state.done.includes(view.current.id) ? state.done : [...state.done, view.current.id];
     if (!following) {
       save({ ...state, done, stepId: view.current.id, dismissed: true });

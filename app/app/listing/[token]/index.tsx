@@ -12,7 +12,7 @@ import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, typ
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
-import { SHOPPER_PREVIEW_HEADING, farmGuideFacts, setupLook } from '../../../../api/src/guide';
+import { SHOPPER_PREVIEW_HEADING, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
 import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
@@ -79,6 +79,7 @@ export default function ListingApproval() {
   const [productQuery, setProductQuery] = useState('');
   const [bankReady, setBankReady] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [setupFocus, setSetupFocus] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof params.guide === 'string' && params.guide) setGuideOpen(true);
@@ -86,7 +87,20 @@ export default function ListingApproval() {
 
   function setGuide(next: boolean) {
     setGuideOpen(next);
-    if (!next && params.guide) router.setParams({ guide: '' });
+    if (!next) {
+      if (setupLook(params.look) === 'page') {
+        setSetupFocus(null);
+        setStep(null);
+        setFilling(false);
+      }
+      if (params.guide) router.setParams({ guide: '' });
+    }
+  }
+
+  function backToSetup() {
+    setSetupFocus(null);
+    setStep(null);
+    setFilling(false);
   }
 
   function take(next: Listing, first: boolean) {
@@ -241,11 +255,12 @@ export default function ListingApproval() {
       } catch (err) {
         setFormError(err instanceof Error ? err.message : 'try again.');
         setBusy(false);
-        return;
+        return false;
       }
       setBusy(false);
     }
     setStep(next);
+    return true;
   }
 
   async function connectBank(email?: string) {
@@ -287,6 +302,7 @@ export default function ListingApproval() {
   }
 
   useEffect(() => {
+    if (setupLook(params.look) === 'page') return;
     const guide = params.guide;
     if (guide === 'profile' || guide === 'products') {
       setStep(null);
@@ -297,20 +313,23 @@ export default function ListingApproval() {
     } else if (guide === 'bank') {
       setStep('pay');
     }
-  }, [params.guide]);
+  }, [params.guide, params.look]);
 
   useEffect(() => {
     if (params.payout !== 'return' || !token || previewing) return;
+    if (setupLook(params.look) === 'page') setSetupFocus('bank');
     setStep('pay');
     void checkBank();
-  }, [params.payout, token, previewing]);
+  }, [params.payout, params.look, token, previewing]);
 
   const approved = data?.status === 'farm_approved';
   const denied = data?.status === 'farm_denied' || data?.removed === true;
   const preview = !!data && !denied && !approved && !filling;
   const look = setupLook(params.look);
-  const showPageSetup = look === 'page' && guideOpen && preview && !step;
-  const hero = data ? listingHero(data) : { photo: '', name: '' };
+  const pageTask = look === 'page' && guideOpen && (setupFocus === 'photos' || setupFocus === 'approval') && !step && !filling;
+  const showPageSetup = look === 'page' && guideOpen && preview && !step && !setupFocus;
+  const hero = data ? { photo: farmHeroPhoto(data.profilePhoto), name: data.farmName } : { photo: '', name: '' };
+  const fromTiles = look === 'page' && guideOpen && setupFocus === 'bank';
   const guideNode = data && token && !denied ? (
     <SetupGuide
       audience="farm"
@@ -334,9 +353,10 @@ export default function ListingApproval() {
       })}
       hrefFor={(stepId) => `/listing/${token}?guide=${stepId}`}
       onOpen={(stepId) => {
+        if (look === 'page') setSetupFocus(stepId);
         if (stepId === 'profile' || stepId === 'products') { setStep(null); setFilling(true); }
         if (stepId === 'photos' || stepId === 'approval') { setStep(null); setFilling(false); }
-        if (stepId === 'bank') setStep('pay');
+        if (stepId === 'bank') { setFilling(false); setStep('pay'); }
       }}
     />
   ) : null;
@@ -362,16 +382,21 @@ export default function ListingApproval() {
             preview={!!previewing}
             busy={busy}
             error={formError}
-            onBack={() => setStep(prevOnboardingStep(step))}
-            onSeePage={() => setStep(null)}
+            onBack={() => fromTiles ? backToSetup() : setStep(prevOnboardingStep(step))}
+            onSeePage={() => fromTiles ? backToSetup() : setStep(null)}
             photo={data?.profilePhoto}
             onNext={(patch) => {
               const next = nextOnboardingStep(step);
-              move(next, { ...patch, done: next === 'done' });
+              void move(next, { ...patch, done: next === 'done' });
             }}
             suggestedEmail={data?.applicationEmail || data?.onboarding?.reachEmail || ''}
             onConnectBank={(email) => { void connectBank(email); }}
             onCheckBank={() => { void checkBank(); }}
+            fromSetup={fromTiles}
+            backLabel={fromTiles ? 'Back to setup' : undefined}
+            onPreferCheck={() => {
+              void move(null, { payPref: 'check', payoutConnected: false }).then((ok) => { if (ok) backToSetup(); });
+            }}
           />
         ) : null}
         {!step && error ? <Text style={quiet}>{error}</Text> : null}
@@ -401,6 +426,11 @@ export default function ListingApproval() {
         ) : null}
         {!step && data && !denied && !approved && filling ? (
           <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
+            {look === 'page' && guideOpen ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={backToSetup} style={backToSetupRow}>
+                <Text style={backToSetupText}>Back to setup</Text>
+              </Pressable>
+            ) : null}
             <Text style={headline}>tell us about your farm</Text>
             <Text style={{ ...quiet, marginTop: 12 }}>a few lines. then you can approve the page.</Text>
             <Field label="farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} />
@@ -434,7 +464,7 @@ export default function ListingApproval() {
             {formError ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{formError}</Text> : null}
             {data.products.length ? (
               <View style={{ marginTop: 28, width: '100%' }}>
-                <PrimaryButton label="see my listing" onPress={() => setFilling(false)} />
+                <PrimaryButton label="see my listing" onPress={() => look === 'page' && guideOpen ? backToSetup() : setFilling(false)} />
               </View>
             ) : null}
           </View>
@@ -442,7 +472,15 @@ export default function ListingApproval() {
         {!step && preview && data ? (
           <>
             {showPageSetup ? guideNode : null}
-            {showPageSetup ? null : <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
+            {pageTask ? (
+              <View style={{ width: '100%', marginBottom: 8 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={backToSetup} style={backToSetupRow}>
+                  <Text style={backToSetupText}>Back to setup</Text>
+                </Pressable>
+                {setupFocus === 'approval' ? <Text style={approvalNote}>Our team gives the page a look. Approval is a process, and we walk it with you.</Text> : null}
+              </View>
+            ) : null}
+            {showPageSetup || pageTask ? null : <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
               <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 32, marginBottom: 10 }}>
                 <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
                   {searchOpen ? null : <ProductSearchIcon onPress={() => setSearchOpen(true)} />}
@@ -743,13 +781,6 @@ function Field({ label, value, onChange, onBlur }: { label: string; value: strin
   );
 }
 
-function listingHero(data: Listing): { photo: string; name: string } {
-  const profile = (data.profilePhoto || '').trim();
-  if (profile && profile !== 'placeholder') return { photo: profile, name: data.farmName };
-  const product = data.products.find((item) => item.name.trim());
-  return { photo: '', name: product?.name || data.farmName };
-}
-
 const headline = { fontFamily: 'Inter' as const, fontSize: 28, fontWeight: '600' as const, letterSpacing: -0.6, lineHeight: 34, color: colors.navy, textAlign: 'center' as const };
 const title = { fontFamily: 'Inter' as const, fontWeight: '600' as const, fontSize: 26, letterSpacing: -0.4, color: colors.navy, marginTop: 12, textAlign: 'center' as const };
 const bio = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 22, color: colors.ink, textAlign: 'center' as const, marginTop: 12 };
@@ -791,5 +822,8 @@ const bannerTextUs = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 1
 const bannerLinks = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: 18, marginTop: 14 };
 const bannerLink = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
 const shopperHeading = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 22, fontWeight: '600' as const, color: colors.navy, marginTop: 16 };
+const backToSetupRow = { alignSelf: 'flex-start' as const, minHeight: 44, justifyContent: 'center' as const, marginBottom: 8 };
+const backToSetupText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
+const approvalNote = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: colors.ink, marginTop: 8, marginBottom: 12 };
 const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 12, marginTop: 16, width: '100%' as const };
 const priceField = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 6 };

@@ -13,6 +13,7 @@ import {
   type OnboardingStep,
   type PayPref,
 } from '../../../api/src/listing';
+import { SETUP_PAY_SECURE, SETUP_PAY_TITLE } from '../../../api/src/guide';
 import { colors } from '../theme';
 import { FoodImage, Pill, PrimaryButton } from './ui';
 
@@ -39,6 +40,9 @@ export function FarmOnboarding({
   suggestedEmail,
   onConnectBank,
   onCheckBank,
+  fromSetup,
+  backLabel,
+  onPreferCheck,
 }: {
   step: OnboardingStep;
   answers: OnboardingAnswers;
@@ -53,6 +57,10 @@ export function FarmOnboarding({
   suggestedEmail?: string;
   onConnectBank?: (email: string) => void;
   onCheckBank?: () => void;
+  /** Opened from the tile page. Sentence case, and Back returns to the tiles. */
+  fromSetup?: boolean;
+  backLabel?: string;
+  onPreferCheck?: () => void;
 }) {
   const [via, setVia] = useState(answers.reachVia || 'email');
   const [email, setEmail] = useState(answers.reachEmail);
@@ -98,40 +106,48 @@ export function FarmOnboarding({
       ) : null}
       {step === 'pay' && payoutPhase === 'connected' ? (
         <>
-          <Text style={headline}>you're connected</Text>
-          <Text style={quiet}>your first payday is monday. it usually lands in 1 to 3 days.</Text>
+          <Text style={headline}>{fromSetup ? "You're connected" : "you're connected"}</Text>
+          <Text style={quiet}>{fromSetup ? 'Paid every Monday. It usually lands in 1 to 3 days.' : 'your first payday is monday. it usually lands in 1 to 3 days.'}</Text>
           <View style={{ marginTop: 28, width: '100%' }}>
-            <PrimaryButton label={busy ? 'saving…' : 'next'} disabled={busy} onPress={() => onNext({ payPref: 'bank transfer', payoutConnected: true })} />
+            {fromSetup ? (
+              <PrimaryButton label="Back to setup" onPress={onBack} />
+            ) : (
+              <PrimaryButton label={busy ? 'saving…' : 'next'} disabled={busy} onPress={() => onNext({ payPref: 'bank transfer', payoutConnected: true })} />
+            )}
           </View>
         </>
       ) : null}
       {step === 'pay' && payoutPhase === 'choose' ? (
         <>
-          <Text style={headline}>{PAY_STEP_TITLE}</Text>
-          <Text style={quiet}>about 5 minutes. have your ID and bank login ready. we never see your details.</Text>
-          <Text style={quiet}>{PAY_STEP_LINE}</Text>
-          <Text style={quiet}>{PAYDAY_LINE}</Text>
+          <Text style={headline}>{fromSetup ? SETUP_PAY_TITLE : PAY_STEP_TITLE}</Text>
+          {fromSetup ? <Text style={quiet}>{SETUP_PAY_SECURE}</Text> : (
+            <>
+              <Text style={quiet}>about 5 minutes. have your ID and bank login ready. we never see your details.</Text>
+              <Text style={quiet}>{PAY_STEP_LINE}</Text>
+            </>
+          )}
+          <Text style={quiet}>{fromSetup ? 'Paid every Monday. It usually lands in 1 to 3 days.' : PAYDAY_LINE}</Text>
           {answers.reachEmail ? null : (
             <TextInput
               value={bankEmail}
               onChangeText={setBankEmail}
-              placeholder="email for stripe"
+              placeholder={fromSetup ? 'Email for Stripe' : 'email for stripe'}
               placeholderTextColor={colors.gray}
               autoCapitalize="none"
               keyboardType="email-address"
-              accessibilityLabel="email for stripe"
+              accessibilityLabel={fromSetup ? 'Email for Stripe' : 'email for stripe'}
               style={field}
             />
           )}
           <View style={{ marginTop: 28, width: '100%' }}>
             <PrimaryButton
-              label={busy ? 'opening…' : 'connect my bank'}
+              label={busy ? 'opening…' : fromSetup ? 'Connect my bank' : 'connect my bank'}
               disabled={busy || (!answers.reachEmail && !bankEmail.includes('@'))}
               onPress={() => onConnectBank?.(answers.reachEmail || bankEmail)}
             />
           </View>
-          <Pressable onPress={() => onNext({ payPref: 'check', payoutConnected: false })} style={{ marginTop: 16 }} disabled={busy}>
-            <Text style={link}>rather get a check?</Text>
+          <Pressable onPress={() => fromSetup ? onPreferCheck?.() : onNext({ payPref: 'check', payoutConnected: false })} style={{ marginTop: 16 }} disabled={busy}>
+            <Text style={fromSetup ? setupLink : link}>{fromSetup ? 'Rather get a check?' : 'rather get a check?'}</Text>
           </Pressable>
           <TextUsLine style={quiet} />
         </>
@@ -178,8 +194,8 @@ export function FarmOnboarding({
         </>
       ) : null}
       {error ? <Text style={quiet}>{error}</Text> : null}
-      <Pressable onPress={onBack} style={{ marginTop: 22 }}>
-        <Text style={link}>back</Text>
+      <Pressable onPress={onBack} style={{ marginTop: 22, minHeight: 44, justifyContent: 'center' }}>
+        <Text style={fromSetup ? setupLink : link}>{backLabel || 'back'}</Text>
       </Pressable>
     </View>
   );
@@ -216,6 +232,7 @@ const headline = { fontFamily: 'Inter' as const, fontSize: 28, fontWeight: '600'
 const body = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, textAlign: 'center' as const, marginTop: 16 };
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 12 };
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.gray };
+const setupLink = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
 const check = { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.cream, alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 8 };
 const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: 8, marginTop: 22 };
 const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, backgroundColor: colors.cream, borderRadius: 16, borderWidth: 1, borderColor: colors.hair, paddingVertical: 14, paddingHorizontal: 16, marginTop: 18, width: '100%' as const };

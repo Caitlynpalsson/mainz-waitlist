@@ -20,6 +20,26 @@ export const PAGE_CATY_LINE = "Hi, I'm Caty. The Main Course is a Utah farm mark
 
 export const SHOPPER_PREVIEW_HEADING = "Here's how your page looks to shoppers";
 
+/** Flower field already in the Unsplash fallback set. Used when a farm has no profile photo. */
+export const FARM_FIELD_STOCK = 'fallback-flowers';
+
+export function farmHeroPhoto(profile?: string | null): string {
+  const photo = String(profile || '').trim();
+  if (photo && photo !== 'placeholder') return photo;
+  return FARM_FIELD_STOCK;
+}
+
+export const SETUP_PAY_TITLE = 'How do you want to get paid?';
+export const SETUP_PAY_SECURE = 'Secured by Stripe.';
+
+/** Next on the tile page only marks the step done. It does not open a sub-screen. */
+export function pageGuideNext(stepIds: string[], stepId: string, done: string[]): { done: string[]; stepId: string; leaveTiles: false } {
+  const index = stepIds.indexOf(stepId);
+  const nextDone = done.includes(stepId) ? done.slice() : [...done, stepId];
+  const following = index >= 0 ? stepIds[index + 1] : undefined;
+  return { done: nextDone, stepId: following || stepId, leaveTiles: false };
+}
+
 export function letterNote(farmName: string): string {
   const name = String(farmName || '').replace(/\s+/g, ' ').trim() || 'there';
   return `Hi ${name}, I'm Caty. The Main Course is a Utah farm market. We built this page for you, and it's yours.`;
