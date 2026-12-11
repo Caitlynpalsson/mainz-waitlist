@@ -5,6 +5,7 @@ import {
   GUIDE_SMS,
   GUIDE_TEXT_US,
   OFFICIAL_TRUST,
+  PAGE_CATY_LINE,
   letterNote,
   type GuideFaq,
   type GuideViewStep,
@@ -178,79 +179,60 @@ export function PageLook(props: LookHandlers) {
   const { width, desktop } = useLayout();
   const frame = Math.min(width - (desktop ? 80 : 40), 720);
   const [heroW, setHeroW] = useState(frame);
-  const [peek, setPeek] = useState<string | null>(null);
   const { view } = props;
   const following = nextStep(view);
   const photoName = props.heroName || props.farmName || 'farm';
+  const done = view.steps.filter((step) => step.done);
+  const current = view.complete ? null : view.current;
   return (
-    <View style={{ width: '100%', alignSelf: 'stretch', paddingBottom: 8 }}>
+    <View style={{ width: '100%', alignSelf: 'stretch', paddingBottom: 4 }}>
+      <View style={pageBar}>
+        <Logo size={16} onPress={false} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={props.onClose} hitSlop={8} style={hit}>
+          <Text style={quiet}>Close</Text>
+        </Pressable>
+      </View>
       <View onLayout={(event) => setHeroW(event.nativeEvent.layout.width)} style={{ width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: colors.cream }}>
         {heroW > 0 ? (
-          <FoodImage photo={props.heroPhoto || ''} name={photoName} width={heroW} height={Math.max(180, Math.round(heroW * 0.58))} />
+          <FoodImage photo={props.heroPhoto || ''} name={photoName} width={heroW} height={180} />
         ) : null}
       </View>
       <Text style={pageName}>{props.farmName.trim() || 'Your farm'}</Text>
-      {view.complete ? <Text style={pageIntro}>You are set. Nice work. Text Caty if a step feels stuck.</Text> : null}
-      <View style={{ marginTop: 18, gap: 12 }}>
-        {view.steps.map((step, index) => {
-          const current = !view.complete && step.id === view.current.id;
-          const open = current || peek === step.id;
-          const body = (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={[tileIndex, current || step.done ? { backgroundColor: colors.navy } : null]}>
-                  <Text style={[tileIndexText, current || step.done ? { color: colors.white } : null]}>{step.done ? '✓' : index + 1}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={tileTitle}>{step.title}</Text>
-                  <Text style={tileState}>{step.done ? 'Done' : current ? 'Current' : 'Upcoming'}</Text>
-                </View>
-              </View>
-              {open ? (
-                <View style={{ marginTop: 14 }}>
-                  <Text style={pageTip}>{step.tip}</Text>
-                  {current ? (
-                    <>
-                      <Pressable accessibilityRole="button" accessibilityLabel={step.action} onPress={props.onAction} style={navyBtn}>
-                        <Text style={fillText}>{step.action}</Text>
-                      </Pressable>
-                      <Pressable accessibilityRole="button" accessibilityLabel={following ? 'Next' : 'All set'} onPress={props.onNext} style={lineBtn}>
-                        <Text style={lineText}>{following ? 'Next' : 'All set'}</Text>
-                      </Pressable>
-                    </>
-                  ) : null}
-                </View>
-              ) : null}
-            </>
-          );
-          if (current) {
-            return (
-              <View key={step.id} accessibilityLabel={`${step.title}, current`} style={[tile, tileNow]}>
-                {body}
-              </View>
-            );
-          }
-          return (
-            <Pressable
-              key={step.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${step.title}${step.done ? ', done' : ', upcoming'}`}
-              onPress={() => {
-                if (step.done) props.onOpenStep(step.id);
-                else setPeek(peek === step.id ? null : step.id);
-              }}
-              style={[tile, step.done ? tileDone : tileWait]}
-            >
-              {body}
+      <Text style={pageIntro}>{PAGE_CATY_LINE}</Text>
+      <View style={{ marginTop: 14, gap: 8 }}>
+        {done.map((step) => (
+          <Pressable
+            key={step.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${step.title}, done`}
+            onPress={() => props.onOpenStep(step.id)}
+            style={tileCompact}
+          >
+            <Text style={checkMark}>✓</Text>
+            <Text style={compactTitle}>{step.title}</Text>
+          </Pressable>
+        ))}
+        {current ? (
+          <View accessibilityLabel={`${current.title}, current`} style={[tile, tileNow]}>
+            <Text style={tileTitle}>{current.title}</Text>
+            <Text style={pageTip}>{current.tip}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={current.action} onPress={props.onAction} style={navyBtn}>
+              <Text style={fillText}>{current.action}</Text>
             </Pressable>
-          );
-        })}
+            <Pressable accessibilityRole="button" accessibilityLabel={following ? 'Next' : 'All set'} onPress={props.onNext} style={lineBtn}>
+              <Text style={lineText}>{following ? 'Next' : 'All set'}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View accessibilityLabel="You are set" style={[tile, tileNow]}>
+            <Text style={tileTitle}>You are set</Text>
+            <Text style={pageTip}>Nice work. Text Caty if a step feels stuck.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="All set" onPress={props.onClose} style={navyBtn}>
+              <Text style={fillText}>All set</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
-      {view.complete ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="All set" onPress={props.onClose} style={[navyBtn, { marginTop: 16 }]}>
-          <Text style={fillText}>All set</Text>
-        </Pressable>
-      ) : null}
       <GuideExtras {...props} tone="page" />
     </View>
   );
@@ -323,14 +305,13 @@ const faq = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color:
 const letterAnswer = { fontFamily: serif, fontSize: 16, lineHeight: 24, color: '#3C332A', marginTop: 10 };
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textDecorationLine: 'underline' as const };
 const letterLink = { fontFamily: serif, fontSize: 16, color: '#5C4030', textDecorationLine: 'underline' as const };
-const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 16 };
-const pageIntro = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, marginTop: 8 };
+const pageBar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, marginBottom: 8 };
+const pageName = { fontFamily: 'Inter' as const, fontSize: 26, lineHeight: 32, fontWeight: '600' as const, color: colors.navy, marginTop: 12 };
+const pageIntro = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, marginTop: 6 };
 const tile = { borderRadius: 18, padding: 16, borderWidth: 1 };
 const tileNow = { backgroundColor: colors.white, borderColor: colors.navy };
-const tileDone = { backgroundColor: '#F7F5EE', borderColor: 'rgba(20,33,61,0.08)' };
-const tileWait = { backgroundColor: '#F7F7F5', borderColor: 'transparent' };
-const tileIndex = { width: 32, height: 32, borderRadius: 16, backgroundColor: '#E6E8EC', alignItems: 'center' as const, justifyContent: 'center' as const };
-const tileIndexText = { fontFamily: 'Inter' as const, fontSize: 13, fontWeight: '600' as const, color: colors.gray };
+const tileCompact = { minHeight: 44, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, backgroundColor: '#F7F5EE', borderColor: 'rgba(20,33,61,0.08)', flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 };
+const checkMark = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
+const compactTitle = { flex: 1, fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy };
 const tileTitle = { fontFamily: 'Inter' as const, fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: colors.navy };
-const tileState = { fontFamily: 'Inter' as const, fontSize: 12, lineHeight: 16, color: colors.gray, marginTop: 2 };
-const pageTip = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink };
+const pageTip = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, marginTop: 6 };

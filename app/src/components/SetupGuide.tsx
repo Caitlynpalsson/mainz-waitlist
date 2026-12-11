@@ -33,7 +33,7 @@ export function SetupGuide({
   opened,
   onOpenedChange,
   portrait,
-  look = 'card',
+  look = 'sheet',
   farmName = '',
   heroPhoto,
   heroName,
@@ -49,7 +49,7 @@ export function SetupGuide({
   onOpenedChange?: (open: boolean) => void;
   /** Optional round photo. Nothing renders when this is empty. */
   portrait?: number | { uri: string } | null;
-  /** Preview only. `card` is the current setup sheet. */
+  /** `page` is the farm tile setup. `sheet` is the old bottom card. Reps stay on the sheet. */
   look?: SetupLook;
   farmName?: string;
   heroPhoto?: string;
@@ -145,7 +145,7 @@ export function SetupGuide({
   }
 
   const pin = (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute';
-  if (look !== 'card') {
+  if (look !== 'sheet') {
     const alternate = {
       view,
       farmName,

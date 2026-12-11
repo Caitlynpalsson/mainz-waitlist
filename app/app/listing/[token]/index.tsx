@@ -12,7 +12,7 @@ import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, typ
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
-import { farmGuideFacts, setupLook } from '../../../../api/src/guide';
+import { SHOPPER_PREVIEW_HEADING, farmGuideFacts, setupLook } from '../../../../api/src/guide';
 import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
@@ -346,7 +346,7 @@ export default function ListingApproval() {
       top="none"
       sticky={null}
     >
-      <Wrap style={{ paddingTop: desktop ? 48 : 28 }}>
+      <Wrap style={{ paddingTop: showPageSetup ? (desktop ? 20 : 8) : (desktop ? 48 : 28) }}>
         {step ? (
           <FarmOnboarding
             step={step}
@@ -503,7 +503,13 @@ export default function ListingApproval() {
               ) : null}
               {data.isSample ? <Text style={quiet}>sample. this farm is made up.</Text> : null}
             </View>}
-            <View style={{ marginTop: showPageSetup ? 28 : desktop ? 48 : 32 }}>
+            {showPageSetup ? (
+              <View style={{ marginTop: 28, width: '100%' }}>
+                <View style={{ height: 1, backgroundColor: colors.hair }} />
+                <Text style={shopperHeading}>{SHOPPER_PREVIEW_HEADING}</Text>
+              </View>
+            ) : null}
+            <View style={{ marginTop: showPageSetup ? 16 : desktop ? 48 : 32 }}>
               <Grid cols={shopCols} gap={gap}>
                 {searchProducts(data.products, productQuery).map((product) => {
                   const shown = draftDisplayPrice(product, data.priceFixes || []);
@@ -740,9 +746,8 @@ function Field({ label, value, onChange, onBlur }: { label: string; value: strin
 function listingHero(data: Listing): { photo: string; name: string } {
   const profile = (data.profilePhoto || '').trim();
   if (profile && profile !== 'placeholder') return { photo: profile, name: data.farmName };
-  const product = data.products.find((item) => item.photoKey && item.photoKey !== 'placeholder');
-  if (product) return { photo: product.photoKey, name: product.name };
-  return { photo: '', name: data.products[0]?.name || data.farmName };
+  const product = data.products.find((item) => item.name.trim());
+  return { photo: '', name: product?.name || data.farmName };
 }
 
 const headline = { fontFamily: 'Inter' as const, fontSize: 28, fontWeight: '600' as const, letterSpacing: -0.6, lineHeight: 34, color: colors.navy, textAlign: 'center' as const };
@@ -785,5 +790,6 @@ const bannerBody = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 21,
 const bannerTextUs = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 12 };
 const bannerLinks = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: 18, marginTop: 14 };
 const bannerLink = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
+const shopperHeading = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 22, fontWeight: '600' as const, color: colors.navy, marginTop: 16 };
 const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 12, marginTop: 16, width: '100%' as const };
 const priceField = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 6 };

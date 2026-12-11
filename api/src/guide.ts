@@ -6,14 +6,19 @@
 
 export type GuideAudience = 'farm' | 'rep';
 
-/** Preview-only setups. No param keeps the current card. */
-export type SetupLook = 'card' | 'letter' | 'official' | 'page';
+/** Farm setup looks. No param is the tile page. `sheet` is the old bottom card. */
+export type SetupLook = 'page' | 'letter' | 'official' | 'sheet';
 
 export function setupLook(value: unknown): SetupLook {
   const raw = Array.isArray(value) ? value[0] : value;
-  if (raw === 'letter' || raw === 'official' || raw === 'page') return raw;
-  return 'card';
+  if (raw === 'letter' || raw === 'official' || raw === 'page' || raw === 'sheet') return raw;
+  if (raw === 'card') return 'sheet';
+  return 'page';
 }
+
+export const PAGE_CATY_LINE = "Hi, I'm Caty. The Main Course is a Utah farm market, and we built this page for you. It's yours.";
+
+export const SHOPPER_PREVIEW_HEADING = "Here's how your page looks to shoppers";
 
 export function letterNote(farmName: string): string {
   const name = String(farmName || '').replace(/\s+/g, ' ').trim() || 'there';
