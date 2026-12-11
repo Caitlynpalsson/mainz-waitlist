@@ -39,6 +39,7 @@ export function SetupGuide({
   farmName = '',
   heroPhoto,
   heroName,
+  notice,
 }: {
   audience: GuideAudience;
   accountId: string;
@@ -56,6 +57,8 @@ export function SetupGuide({
   farmName?: string;
   heroPhoto?: string;
   heroName?: string;
+  /** Short status, such as Saved, shown on the tile page. */
+  notice?: string;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useLayout();
@@ -168,6 +171,7 @@ export function SetupGuide({
       onNext: goNext,
       onClose: close,
       onOpenStep: openStep,
+      notice,
     };
     if (!shown) return null;
     if (look === 'page') return <PageLook {...alternate} />;

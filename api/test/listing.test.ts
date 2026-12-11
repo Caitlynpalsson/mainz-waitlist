@@ -9,6 +9,7 @@ import {
   cleanPriceFix,
   draftDisplayPrice,
   listingAppearsInBrowse,
+  displaySentences,
   displayTown,
   listingPhotoIsStock,
   LISTING_CONFIRM_LINE,
@@ -97,6 +98,7 @@ test('a listing product uses a catalog photo and a real price', () => {
   assert.equal(listingPhotoIsStock(''), true);
   assert.equal(listingPhotoIsStock('data:image/jpeg;base64,abc'), false);
   assert.equal(listingPhotoIsStock('https://example.com/farm.jpg'), false);
+  assert.equal(displaySentences('we grow peaches. they are sweet.'), 'We grow peaches. They are sweet.');
   assert.equal(displayTown('sample town, ut'), 'Sample Town, UT');
   assert.equal(displayTown('  spanish fork '), 'Spanish Fork');
   assert.equal(displayTown(''), '');

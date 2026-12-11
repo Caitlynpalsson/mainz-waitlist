@@ -42,6 +42,13 @@ export function farmHeroPhoto(profile?: string | null): string {
 export const SETUP_PAY_TITLE = 'How do you want to get paid?';
 export const SETUP_PAY_SECURE = 'Secured by Stripe.';
 
+/** "Step 3 of 5" is the step the farm is on, not how many are already checked. */
+export function setupStepLabel(doneCount: number, total: number, complete: boolean): string {
+  const safeTotal = Math.max(1, total);
+  const current = complete ? safeTotal : Math.min(safeTotal, Math.max(1, doneCount + 1));
+  return `Step ${current} of ${safeTotal}`;
+}
+
 /** Next on the tile page only marks the step done. It does not open a sub-screen. */
 export function pageGuideNext(stepIds: string[], stepId: string, done: string[]): { done: string[]; stepId: string; leaveTiles: false } {
   const index = stepIds.indexOf(stepId);

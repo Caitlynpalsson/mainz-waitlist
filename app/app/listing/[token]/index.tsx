@@ -7,7 +7,8 @@ import { FarmBelow } from '../../../src/components/farmBelow';
 import { Cap, FarmAvatar, FoodImage, FulfillmentPills, Grid, PrimaryButton, ShopCard, Wrap, useBoxWidth } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { colors, useLayout } from '../../../src/theme';
-import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, displayTown, draftDisplayPrice, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
+import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, displaySentences, displayTown, draftDisplayPrice, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
+import { dollars } from '../../../src/lib/money';
 import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, type OnboardingAnswers } from '../../../src/components/farmOnboarding';
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
@@ -85,6 +86,8 @@ export default function ListingApproval() {
   const [photoDrafts, setPhotoDrafts] = useState<Record<string, string>>({});
   const [photoNote, setPhotoNote] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
+  const [savedNote, setSavedNote] = useState('');
+  const [profileTried, setProfileTried] = useState(false);
 
   useEffect(() => {
     if (typeof params.guide === 'string' && params.guide) setGuideOpen(true);
@@ -106,6 +109,11 @@ export default function ListingApproval() {
     setSetupFocus(null);
     setStep(null);
     setFilling(false);
+  }
+
+  function finishTask() {
+    setSavedNote('Saved');
+    backToSetup();
   }
 
   async function pickPhoto(product: Product) {
@@ -130,6 +138,12 @@ export default function ListingApproval() {
       setOpened(true);
     }
   }
+
+  useEffect(() => {
+    if (!savedNote) return undefined;
+    const id = setTimeout(() => setSavedNote(''), 4000);
+    return () => clearTimeout(id);
+  }, [savedNote]);
 
   useEffect(() => {
     if (!token) return;
@@ -194,7 +208,7 @@ export default function ListingApproval() {
     if (!picked || !data) return;
     const cents = Math.round(Number(draftPrice) * 100);
     if (!Number.isFinite(cents) || cents < 50) {
-      setFormError('add a price.');
+      setFormError('Add a price of at least $0.50.');
       return;
     }
     const products = [...data.products, { name: picked.name, unit: picked.unit, priceCents: cents, photoKey: picked.photo || 'placeholder' }];
@@ -357,6 +371,7 @@ export default function ListingApproval() {
       farmName={data.farmName}
       heroPhoto={hero.photo}
       heroName={hero.name}
+      notice={savedNote}
       opened={guideOpen}
       onOpenedChange={setGuide}
       facts={farmGuideFacts({
@@ -444,54 +459,68 @@ export default function ListingApproval() {
           </View>
         ) : null}
         {profileTask && data ? (
-          <SetupTaskFrame title={PROFILE_TASK_TITLE} subtitle={PROFILE_TASK_LINE} onBack={backToSetup} onDone={() => { void save(data.products).then(() => backToSetup()); }}>
-            <LabeledField label="Farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} />
-            <LabeledField label="Your name" value={farmerNames} onChange={setFarmerNames} onBlur={() => save(data.products)} />
-            <LabeledField label="Town" value={displayTown(town)} onChange={setTown} onBlur={() => save(data.products)} />
-            <LabeledField label="About your farm" value={story} onChange={setStory} onBlur={() => save(data.products)} />
-            {formError ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{formError}</Text> : null}
+          <SetupTaskFrame title={PROFILE_TASK_TITLE} subtitle={PROFILE_TASK_LINE} onBack={backToSetup} onDone={() => {
+            setProfileTried(true);
+            if (!farmName.trim() || !town.trim()) return;
+            void save(data.products).then(() => finishTask());
+          }}>
+            <LabeledField label="Farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} autoCapitalize="words" autoComplete="organization" inputMode="text" error={profileTried && !farmName.trim() ? 'Add a farm name.' : ''} />
+            <LabeledField label="Your name" value={farmerNames} onChange={setFarmerNames} onBlur={() => save(data.products)} autoCapitalize="words" autoComplete="name" inputMode="text" />
+            <LabeledField label="Town" value={displayTown(town)} onChange={setTown} onBlur={() => save(data.products)} autoCapitalize="words" autoComplete="postal-address-locality" inputMode="text" error={profileTried && !town.trim() ? 'Add a town.' : ''} />
+            <LabeledField label="About your farm" value={displaySentences(story)} onChange={setStory} onBlur={() => save(data.products)} autoCapitalize="sentences" inputMode="text" />
+            {formError ? <Text style={fieldError}>{formError}</Text> : null}
           </SetupTaskFrame>
         ) : null}
         {productsTask && data ? (
-          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={backToSetup} pinDone>
+          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={finishTask} pinDone>
             {data.products.map((product, index) => (
               <View key={`${product.name}-${index}`} style={{ marginTop: 18, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy }}>{product.name.charAt(0).toUpperCase() + product.name.slice(1)}</Text>
-                  <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 2 }}>{product.priceCents ? `${(product.priceCents / 100).toFixed(2)} / ${product.unit}` : 'No price yet'}</Text>
+                  <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654', marginTop: 2 }}>{product.priceCents ? `${dollars(product.priceCents, 'auto')} / ${product.unit}` : 'No price yet'}</Text>
                 </View>
                 {confirmRemove === index ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Confirm remove ${product.name}`} onPress={() => { setConfirmRemove(null); void save(data.products.filter((_, i) => i !== index)); }} style={{ minHeight: 44, justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: colors.red }}>Remove</Text>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#9B1C1C' }}>Remove</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel="Cancel remove" onPress={() => setConfirmRemove(null)} style={{ minHeight: 44, justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.gray }}>Cancel</Text>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654' }}>Cancel</Text>
                     </Pressable>
                   </View>
                 ) : (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product.name}`} onPress={() => setConfirmRemove(index)} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-                    <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.gray }}>Remove</Text>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654' }}>Remove</Text>
                   </Pressable>
                 )}
               </View>
             ))}
-            <LabeledField label="Search foods" value={query} onChange={setQuery} />
-            {[...foods].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8).map((food) => (
+            {data.products.length ? null : <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: '#3E4654', marginTop: 16 }}>Nothing listed yet. Pick a common food, or search.</Text>}
+            {query.trim() ? null : (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                {['Eggs', 'Peaches', 'Honey', 'Tomatoes', 'Milk', 'Beef'].map((name) => (
+                  <Pressable key={name} accessibilityRole="button" accessibilityLabel={name} onPress={() => setQuery(name.toLowerCase())} style={{ minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', paddingHorizontal: 12, justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: colors.navy }}>{name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            <LabeledField label="Search foods" value={query} onChange={setQuery} autoCapitalize="none" inputMode="search" />
+            {query.trim() ? [...foods].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8).map((food) => (
               <Pressable key={food.id} accessibilityRole="button" accessibilityLabel={food.name} onPress={() => { setPicked(food); setDraftPrice(''); }} style={{ paddingVertical: 10, minHeight: 44, justifyContent: 'center' }}>
-                <Text style={{ fontFamily: 'Inter', fontSize: 15, color: picked?.id === food.id ? colors.navy : colors.gray, fontWeight: picked?.id === food.id ? '600' : '400' }}>{food.name.charAt(0).toUpperCase() + food.name.slice(1)}</Text>
+                <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: picked?.id === food.id ? colors.navy : '#3E4654', fontWeight: picked?.id === food.id ? '600' : '400' }}>{food.name.charAt(0).toUpperCase() + food.name.slice(1)}</Text>
               </Pressable>
-            ))}
+            )) : null}
             {picked ? (
               <View style={{ width: '100%', marginTop: 8 }}>
                 <Text style={{ fontFamily: 'Inter', fontSize: 14, color: colors.ink }}>{picked.name.charAt(0).toUpperCase() + picked.name.slice(1)} · {picked.unit}</Text>
-                <LabeledField label="Price in dollars" value={draftPrice} onChange={setDraftPrice} />
+                <LabeledField label="Price in dollars" value={draftPrice} onChange={setDraftPrice} keyboardType="decimal-pad" inputMode="decimal" error={formError} />
                 <Pressable accessibilityRole="button" onPress={addPicked} style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}>
                   <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: colors.navy }}>Add {picked.name.charAt(0).toUpperCase() + picked.name.slice(1)}</Text>
                 </Pressable>
               </View>
             ) : null}
-            {formError ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{formError}</Text> : null}
+            {query.trim() && foods.length === 0 ? <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: '#3E4654', marginTop: 8 }}>No foods match that search.</Text> : null}
           </SetupTaskFrame>
         ) : null}
         {!step && data && !denied && !approved && filling && !profileTask && !productsTask ? (
@@ -550,11 +579,11 @@ export default function ListingApproval() {
             onPick={(product) => { void pickPhoto(product); }}
             onAdd={() => { setSetupFocus('products'); setFilling(true); setStep(null); }}
             onBack={backToSetup}
-            onDone={backToSetup}
+            onDone={finishTask}
           />
         ) : null}
         {!step && preview && data && approvalTask ? (
-          <SetupTaskFrame title={APPROVAL_TASK_TITLE} subtitle={APPROVAL_TASK_LINE} onBack={backToSetup} onDone={backToSetup} />
+          <SetupTaskFrame title={APPROVAL_TASK_TITLE} subtitle={APPROVAL_TASK_LINE} onBack={backToSetup} onDone={finishTask} />
         ) : null}
         {!step && preview && data && !photoTask && !approvalTask ? (
           <>
@@ -844,21 +873,47 @@ function DownPortrait({ photo, name }: { photo?: string; name: string }) {
   );
 }
 
-function LabeledField({ label, value, onChange, onBlur }: { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void }) {
+function LabeledField({
+  label,
+  value,
+  onChange,
+  onBlur,
+  error = '',
+  autoCapitalize = 'sentences',
+  autoComplete,
+  inputMode,
+  keyboardType,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  error?: string;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoComplete?: 'organization' | 'name' | 'postal-address-locality' | 'off';
+  inputMode?: 'text' | 'search' | 'decimal' | 'email';
+  keyboardType?: 'default' | 'decimal-pad' | 'email-address';
+}) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ width: '100%', marginTop: 16 }}>
       <Text style={fieldLabel}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
-        onBlur={onBlur}
+        onBlur={() => { setFocused(false); onBlur?.(); }}
+        onFocus={() => setFocused(true)}
         placeholder={label}
-        placeholderTextColor={colors.gray}
-        autoCapitalize="sentences"
+        placeholderTextColor="#3E4654"
+        autoCapitalize={autoCapitalize}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        keyboardType={keyboardType}
         autoCorrect={false}
         accessibilityLabel={label}
-        style={labeledInput}
+        style={[labeledInput, focused ? { borderBottomColor: colors.navy, borderBottomWidth: 2 } : null]}
       />
+      {error ? <Text style={fieldError}>{error}</Text> : null}
     </View>
   );
 }
@@ -925,5 +980,6 @@ const backToSetupText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight
 const approvalNote = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: colors.ink, marginTop: 8, marginBottom: 12 };
 const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 12, marginTop: 16, width: '100%' as const };
 const fieldLabel = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
-const labeledInput = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 4, width: '100%' as const };
+const labeledInput = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 8, marginTop: 8, width: '100%' as const };
+const fieldError = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.red, marginTop: 8 };
 const priceField = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 6 };

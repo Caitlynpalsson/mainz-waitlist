@@ -671,6 +671,13 @@ export function previewFarmCsv(text: string, foods: CatalogMatch[]): CsvPreview 
   return { farms: [...groups.values()], rowProblems, unmatched: [...unmatched] };
 }
 
+/** Capitalize the start of each sentence for display. Storage stays as entered. */
+export function displaySentences(raw: string | null | undefined): string {
+  const text = String(raw || '');
+  if (!text.trim()) return text;
+  return text.replace(/(^\s*|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+}
+
 /** Show a stored town like "sample town, ut" as "Sample Town, UT". Storage stays as entered. */
 export function displayTown(raw: string | null | undefined): string {
   const text = String(raw || '').replace(/\s+/g, ' ').trim();

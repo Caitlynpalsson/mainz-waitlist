@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -7,10 +8,12 @@ import {
   SETUP_HELP_LABEL,
   SETUP_PAGE_SUBTITLE,
   letterNote,
+  setupStepLabel,
   type GuideFaq,
   type GuideViewStep,
 } from '../../../api/src/guide';
 import { Logo } from './logo';
+import { SetupButton, focusRing, setupCaption } from './setupTask';
 import { colors, useLayout } from '../theme';
 
 export type SetupLookModel = {
@@ -33,6 +36,7 @@ type LookHandlers = {
   onNext: () => void;
   onClose: () => void;
   onOpenStep: (stepId: string) => void;
+  notice?: string;
 };
 
 const serif = 'Georgia';
@@ -178,18 +182,17 @@ export function PageLook(props: LookHandlers) {
   const following = nextStep(view);
   const done = view.steps.filter((step) => step.done);
   const current = view.complete ? null : view.current;
-  const progress = view.total ? (view.doneCount / view.total) * 100 : 0;
+  const progress = view.total ? ((view.complete ? view.total : Math.min(view.total, view.doneCount + 1)) / view.total) * 100 : 0;
   return (
     <View style={{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.white, paddingBottom: 12 }}>
       <View style={pageBar}>
         <Logo size={16} onPress={false} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={props.onClose} hitSlop={8} style={hit}>
-          <Text style={quiet}>Close</Text>
-        </Pressable>
+        <CloseSetup onPress={props.onClose} />
       </View>
       <Text style={pageName}>{props.farmName.trim() || 'Your farm'}</Text>
       <Text style={pageSubtitle}>{SETUP_PAGE_SUBTITLE}</Text>
-      <Text style={pageCount}>{view.doneCount} of {view.total}</Text>
+      <Text style={pageCount}>{setupStepLabel(view.doneCount, view.total, view.complete)}</Text>
+      {props.notice ? <Text style={savedNote}>{props.notice}</Text> : null}
       <View
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: view.total, now: view.doneCount }}
@@ -197,7 +200,7 @@ export function PageLook(props: LookHandlers) {
       >
         <View style={{ width: `${progress}%`, height: 3, backgroundColor: colors.navy }} />
       </View>
-      <View style={{ marginTop: 32, gap: 10 }}>
+      <View style={{ marginTop: 32, gap: 8 }}>
         {done.map((step) => (
           <Pressable
             key={step.id}
@@ -214,20 +217,14 @@ export function PageLook(props: LookHandlers) {
           <View accessibilityLabel={`${current.title}, current`} style={[tile, tileNow]}>
             <Text style={tileTitle}>{current.title}</Text>
             <Text style={pageTip}>{current.tip}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={current.action} onPress={props.onAction} style={pageBtn}>
-              <Text style={fillText}>{current.action}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={following ? 'Next' : 'All set'} onPress={props.onNext} style={pageNext}>
-              <Text style={lineText}>{following ? 'Next' : 'All set'}</Text>
-            </Pressable>
+            <SetupButton label={current.action} onPress={props.onAction} />
+            <SetupButton label={following ? 'Next' : 'All set'} onPress={props.onNext} tone="secondary" />
           </View>
         ) : (
           <View accessibilityLabel="You are set" style={[tile, tileNow]}>
             <Text style={tileTitle}>You are set</Text>
             <Text style={pageTip}>{SETUP_DONE_LINE}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="All set" onPress={props.onClose} style={pageBtn}>
-              <Text style={fillText}>All set</Text>
-            </Pressable>
+            <SetupButton label="All set" onPress={props.onClose} />
           </View>
         )}
       </View>
@@ -242,7 +239,7 @@ function GuideExtras({ faqs, questionsOpen, onToggleQuestions, onClose, tone }: 
     <View style={{ marginTop: tone === 'page' ? 28 : 8 }}>
       {faqs.length ? (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionsOpen }} onPress={onToggleQuestions} style={hit}>
-          <Text style={[quiet, tone === 'letter' ? { color: muted } : null]}>Questions?</Text>
+          <Text style={[quiet, tone === 'page' ? { color: setupCaption } : tone === 'letter' ? { color: muted } : null]}>Questions?</Text>
         </Pressable>
       ) : null}
       {questionsOpen ? faqs.map((item) => (
@@ -252,9 +249,26 @@ function GuideExtras({ faqs, questionsOpen, onToggleQuestions, onClose, tone }: 
         <Text style={tone === 'letter' ? letterLink : link}>{SETUP_HELP_LABEL}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Hide for now" onPress={onClose} style={hit}>
-        <Text style={[quiet, tone === 'letter' ? { color: muted } : null]}>Hide for now</Text>
+        <Text style={[quiet, tone === 'page' ? { color: setupCaption } : tone === 'letter' ? { color: muted } : null]}>Hide for now</Text>
       </Pressable>
     </View>
+  );
+}
+
+function CloseSetup({ onPress }: { onPress: () => void }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close"
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      hitSlop={8}
+      style={[hit, focusRing(focused)]}
+    >
+      <Text style={[quiet, { color: setupCaption }]}>Close</Text>
+    </Pressable>
   );
 }
 
@@ -304,8 +318,9 @@ const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, t
 const letterLink = { fontFamily: serif, fontSize: 16, color: '#5C4030', textDecorationLine: 'underline' as const };
 const pageBar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
 const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 28, textAlign: 'center' as const };
-const pageSubtitle = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.gray, marginTop: 6, textAlign: 'center' as const };
-const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 16, textAlign: 'center' as const };
+const pageSubtitle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, textAlign: 'center' as const };
+const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 16, textAlign: 'center' as const };
+const savedNote = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy, marginTop: 8, textAlign: 'center' as const };
 const pageTrack = { height: 3, borderRadius: 99, backgroundColor: '#E6E8EC', marginTop: 8, overflow: 'hidden' as const };
 const pageBtn = { marginTop: 20, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const pageNext = { marginTop: 10, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
@@ -315,4 +330,4 @@ const tileCompact = { minHeight: 48, borderRadius: 10, paddingVertical: 12, padd
 const checkMark = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
 const compactTitle = { flex: 1, fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy };
 const tileTitle = { fontFamily: 'Inter' as const, fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: colors.navy };
-const pageTip = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, marginTop: 6 };
+const pageTip = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8 };

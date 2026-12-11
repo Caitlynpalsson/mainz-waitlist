@@ -39,6 +39,7 @@ import {
   farmHeroPhoto,
   letterNote,
   pageGuideNext,
+  setupStepLabel,
   searchFaqs,
   setupLook,
   workersAiAnswerer,
@@ -172,6 +173,9 @@ test('next on the tile page stays on the tiles and a missing portrait uses the f
   assert.equal(farmHeroPhoto(''), FARM_FIELD_STOCK);
   assert.equal(farmHeroPhoto('placeholder'), FARM_FIELD_STOCK);
   assert.equal(farmHeroPhoto('profile-gilgen-farm'), 'profile-gilgen-farm');
+  assert.equal(setupStepLabel(0, 5, false), 'Step 1 of 5');
+  assert.equal(setupStepLabel(2, 5, false), 'Step 3 of 5');
+  assert.equal(setupStepLabel(5, 5, true), 'Step 5 of 5');
   assert.equal(SETUP_PAY_TITLE, 'How do you want to get paid?');
   assert.equal(SETUP_PAY_SECURE, 'Secured by Stripe.');
   const pay = `${SETUP_PAY_TITLE} ${SETUP_PAY_SECURE}`;

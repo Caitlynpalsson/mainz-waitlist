@@ -1,13 +1,50 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { createPortal } from 'react-dom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from './logo';
 import { FoodImage, Grid } from './ui';
 import { colors } from '../theme';
+
+/** Dark enough for 4.5:1 on white. The site gray #8A8F9C is about 3.2:1. */
+export const setupCaption = '#3E4654';
+
+export function focusRing(on: boolean) {
+  if (!on || Platform.OS !== 'web') return null;
+  return { outlineWidth: 2, outlineStyle: 'solid' as const, outlineColor: colors.navy, outlineOffset: 2 };
+}
 import { dollars } from '../lib/money';
 import { listingPhotoIsStock } from '../../../api/src/listing';
 import { PHOTO_TASK_LINE, PHOTO_TASK_TITLE } from '../../../api/src/guide';
+
+export function SetupButton({
+  label,
+  onPress,
+  tone = 'primary',
+  disabled = false,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  tone?: 'primary' | 'secondary';
+  disabled?: boolean;
+  style?: object | null;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[tone === 'primary' ? doneBtn : secondaryBtn, style, focusRing(focused), disabled ? { opacity: 0.45 } : null]}
+    >
+      <Text style={tone === 'primary' ? doneText : secondaryText}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export function SetupTaskFrame({
   title,
@@ -28,11 +65,7 @@ export function SetupTaskFrame({
   hideDone?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const done = hideDone ? null : (
-    <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={onDone} style={[doneBtn, pinDone ? { marginTop: 0 } : null]}>
-      <Text style={doneText}>Done</Text>
-    </Pressable>
-  );
+  const done = hideDone ? null : <SetupButton label="Done" onPress={onDone} style={pinDone ? { marginTop: 0 } : null} />;
   const pinned = pinDone && done ? (
     <View style={[pinBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       {done}
@@ -43,9 +76,7 @@ export function SetupTaskFrame({
     <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white, paddingBottom: pinDone ? 96 : 0 }}>
       <View style={bar}>
         <Logo size={16} onPress={false} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={onBack} style={backBtn}>
-          <Text style={backText}>{'< Back to setup'}</Text>
-        </Pressable>
+        <BackToSetup onPress={onBack} />
       </View>
       <Text style={titleStyle}>{title}</Text>
       <Text style={subStyle}>{subtitle}</Text>
@@ -124,6 +155,22 @@ export function PhotoTask({
   );
 }
 
+function BackToSetup({ onPress }: { onPress: () => void }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Back to setup"
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[backBtn, focusRing(focused)]}
+    >
+      <Text style={backText}>{'< Back to setup'}</Text>
+    </Pressable>
+  );
+}
+
 function sentenceName(name: string): string {
   const value = name.trim();
   if (!value) return value;
@@ -131,10 +178,10 @@ function sentenceName(name: string): string {
 }
 
 const bar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
-const backBtn = { minHeight: 36, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: colors.white, paddingHorizontal: 12, alignItems: 'center' as const, justifyContent: 'center' as const };
-const backText = { fontFamily: 'Inter' as const, fontSize: 13, fontWeight: '600' as const, color: colors.navy };
+const backBtn = { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: colors.white, paddingHorizontal: 12, alignItems: 'center' as const, justifyContent: 'center' as const };
+const backText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
 const titleStyle = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 28 };
-const subStyle = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, textAlign: 'center' as const, marginTop: 8 };
+const subStyle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, textAlign: 'center' as const, marginTop: 8 };
 const doneBtn = { marginTop: 28, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const pinBar = {
   position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute',
@@ -148,12 +195,14 @@ const pinBar = {
   paddingHorizontal: 20,
   paddingTop: 12,
 };
-const doneText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.white };
+const doneText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.white };
+const secondaryBtn = { marginTop: 8, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const secondaryText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy };
 const noteStyle = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy, textAlign: 'center' as const, marginTop: 16 };
 const nameStyle = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, marginTop: 10 };
-const priceStyle = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 2 };
-const pill = { alignSelf: 'flex-start' as const, marginTop: 8, minHeight: 28, borderRadius: 999, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: colors.white, paddingHorizontal: 10, justifyContent: 'center' as const };
-const pillText = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, color: colors.navy };
-const stockTag = { position: 'absolute' as const, top: 8, left: 8, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, fontFamily: 'Inter' as const, fontSize: 11, fontWeight: '600' as const, color: colors.gray, overflow: 'hidden' as const };
+const priceStyle = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 2 };
+const pill = { alignSelf: 'flex-start' as const, marginTop: 8, minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: colors.white, paddingHorizontal: 12, justifyContent: 'center' as const };
+const pillText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
+const stockTag = { position: 'absolute' as const, top: 8, left: 8, backgroundColor: colors.white, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: setupCaption, overflow: 'hidden' as const };
 const addTile = { borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: '#D0D5DD', backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, padding: 16 };
 const addText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const };

@@ -14,7 +14,7 @@ import {
   type PayPref,
 } from '../../../api/src/listing';
 import { BANK_TASK_LINE, SETUP_HELP_LABEL, SETUP_PAY_SECURE, SETUP_PAY_TITLE } from '../../../api/src/guide';
-import { SetupTaskFrame } from './setupTask';
+import { SetupButton, SetupTaskFrame } from './setupTask';
 import { colors } from '../theme';
 import { FoodImage, Pill, PrimaryButton } from './ui';
 
@@ -89,31 +89,32 @@ export function FarmOnboarding({
       >
         {payoutPhase === 'choose' ? (
           <>
-            <Text style={quiet}>{SETUP_PAY_SECURE}</Text>
+            <Text style={[quiet, { color: '#3E4654' }]}>{SETUP_PAY_SECURE}</Text>
             {answers.reachEmail ? null : (
               <TextInput
                 value={bankEmail}
                 onChangeText={setBankEmail}
                 placeholder="Email for Stripe"
-                placeholderTextColor={colors.gray}
+                placeholderTextColor="#3E4654"
                 autoCapitalize="none"
+                autoComplete="email"
+                inputMode="email"
                 keyboardType="email-address"
                 accessibilityLabel="Email for Stripe"
                 style={field}
               />
             )}
-            <View style={{ marginTop: 28, width: '100%' }}>
-              <PrimaryButton
-                label={busy ? 'Opening…' : 'Connect my bank'}
-                disabled={busy || (!answers.reachEmail && !bankEmail.includes('@'))}
-                onPress={() => onConnectBank?.(answers.reachEmail || bankEmail)}
-              />
-            </View>
+            <SetupButton
+              label={busy ? 'Opening…' : 'Connect my bank'}
+              disabled={busy || (!answers.reachEmail && !bankEmail.includes('@'))}
+              onPress={() => onConnectBank?.(answers.reachEmail || bankEmail)}
+              style={{ marginTop: 24 }}
+            />
             <Pressable accessibilityRole="button" accessibilityLabel="Rather get a check?" onPress={() => onPreferCheck?.()} style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }} disabled={busy}>
               <Text style={setupLink}>Rather get a check?</Text>
             </Pressable>
             <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} onPress={() => Linking.openURL(ONBOARDING_SMS).catch(() => undefined)} style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={quiet}>{SETUP_HELP_LABEL}</Text>
+              <Text style={[quiet, { color: '#3E4654' }]}>{SETUP_HELP_LABEL}</Text>
             </Pressable>
           </>
         ) : null}
