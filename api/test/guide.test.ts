@@ -9,6 +9,7 @@ import {
   GUIDE_FALLBACK,
   GUIDE_SMS,
   GUIDE_TEXT_US,
+  OFFICIAL_TRUST,
   REP_STEPS,
   cannedAnswerer,
   cannedReply,
@@ -19,7 +20,9 @@ import {
   markGuideStep,
   readGuideState,
   repGuideFacts,
+  letterNote,
   searchFaqs,
+  setupLook,
   workersAiAnswerer,
   type WorkersAiBinding,
 } from '../src/guide.ts';
@@ -78,6 +81,23 @@ test('faq search stays on the canned answers and never names a farm phone', asyn
   const blob = JSON.stringify(GUIDE_FAQS) + JSON.stringify(FARM_STEPS);
   assert.equal(blob.includes('\u2014'), false);
   assert.equal(blob.includes(GUIDE_TEXT_US), false);
+  assert.equal(/\b\d{3}-\d{3}-\d{4}\b/.test(blob), false);
+});
+
+test('a preview look stays optional and the letter does not sound like a launch', () => {
+  assert.equal(setupLook(undefined), 'card');
+  assert.equal(setupLook(''), 'card');
+  assert.equal(setupLook('nope'), 'card');
+  assert.equal(setupLook('letter'), 'letter');
+  assert.equal(setupLook(['official']), 'official');
+  assert.equal(setupLook('page'), 'page');
+  const note = letterNote('Sample Lane');
+  assert.equal(note, "Hi Sample Lane, I'm Caty. The Main Course is a Utah farm market. We built this page for you, and it's yours.");
+  assert.equal(letterNote('  ').includes("I'm Caty"), true);
+  assert.deepEqual([...OFFICIAL_TRUST], ['Secured by Stripe', 'Utah owned', 'Cancel anytime']);
+  const blob = `${note} ${OFFICIAL_TRUST.join(' ')}`;
+  assert.equal(blob.includes('\u2014'), false);
+  assert.equal(/goes live/i.test(blob), false);
   assert.equal(/\b\d{3}-\d{3}-\d{4}\b/.test(blob), false);
 });
 

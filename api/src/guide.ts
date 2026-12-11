@@ -6,6 +6,22 @@
 
 export type GuideAudience = 'farm' | 'rep';
 
+/** Preview-only setups. No param keeps the current card. */
+export type SetupLook = 'card' | 'letter' | 'official' | 'page';
+
+export function setupLook(value: unknown): SetupLook {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw === 'letter' || raw === 'official' || raw === 'page') return raw;
+  return 'card';
+}
+
+export function letterNote(farmName: string): string {
+  const name = String(farmName || '').replace(/\s+/g, ' ').trim() || 'there';
+  return `Hi ${name}, I'm Caty. The Main Course is a Utah farm market. We built this page for you, and it's yours.`;
+}
+
+export const OFFICIAL_TRUST = ['Secured by Stripe', 'Utah owned', 'Cancel anytime'] as const;
+
 export type GuideStep = {
   id: string;
   title: string;

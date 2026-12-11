@@ -12,7 +12,7 @@ import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, typ
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
-import { farmGuideFacts } from '../../../../api/src/guide';
+import { farmGuideFacts, setupLook } from '../../../../api/src/guide';
 import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
@@ -45,7 +45,7 @@ type Listing = {
 
 
 export default function ListingApproval() {
-  const params = useLocalSearchParams<{ token: string; preview_step?: string; payout?: string; guide?: string }>();
+  const params = useLocalSearchParams<{ token: string; preview_step?: string; payout?: string; guide?: string; look?: string }>();
   const token = params.token;
   const previewing = onboardingStep(params.preview_step);
   const [step, setStep] = useState<OnboardingStep | null>(previewing);
@@ -308,6 +308,38 @@ export default function ListingApproval() {
   const approved = data?.status === 'farm_approved';
   const denied = data?.status === 'farm_denied' || data?.removed === true;
   const preview = !!data && !denied && !approved && !filling;
+  const look = setupLook(params.look);
+  const showPageSetup = look === 'page' && guideOpen && preview && !step;
+  const hero = data ? listingHero(data) : { photo: '', name: '' };
+  const guideNode = data && token && !denied ? (
+    <SetupGuide
+      audience="farm"
+      accountId={token}
+      look={look}
+      farmName={data.farmName}
+      heroPhoto={hero.photo}
+      heroName={hero.name}
+      opened={guideOpen}
+      onOpenedChange={setGuide}
+      facts={farmGuideFacts({
+        name: data.farmName,
+        town: data.location,
+        story: data.story,
+        photo: data.profilePhoto,
+        photoIsLogo: portraitIsLogo(data.profilePhoto),
+        pricedProducts: data.products.filter((product) => product.priceCents > 0).length,
+        bankConnected: bankReady || !!data.onboarding?.payoutConnected,
+        payByCheck: data.onboarding?.payPref === 'check',
+        approvalStarted: !!data.onboarding?.done || data.status === 'sent' || data.status === 'changes_requested' || data.status === 'farm_approved',
+      })}
+      hrefFor={(stepId) => `/listing/${token}?guide=${stepId}`}
+      onOpen={(stepId) => {
+        if (stepId === 'profile' || stepId === 'products') { setStep(null); setFilling(true); }
+        if (stepId === 'photos' || stepId === 'approval') { setStep(null); setFilling(false); }
+        if (stepId === 'bank') setStep('pay');
+      }}
+    />
+  ) : null;
 
   return (
     <Shell
@@ -409,7 +441,8 @@ export default function ListingApproval() {
         ) : null}
         {!step && preview && data ? (
           <>
-            <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
+            {showPageSetup ? guideNode : null}
+            {showPageSetup ? null : <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
               <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 32, marginBottom: 10 }}>
                 <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
                   {searchOpen ? null : <ProductSearchIcon onPress={() => setSearchOpen(true)} />}
@@ -469,8 +502,8 @@ export default function ListingApproval() {
                 </View>
               ) : null}
               {data.isSample ? <Text style={quiet}>sample. this farm is made up.</Text> : null}
-            </View>
-            <View style={{ marginTop: desktop ? 48 : 32 }}>
+            </View>}
+            <View style={{ marginTop: showPageSetup ? 28 : desktop ? 48 : 32 }}>
               <Grid cols={shopCols} gap={gap}>
                 {searchProducts(data.products, productQuery).map((product) => {
                   const shown = draftDisplayPrice(product, data.priceFixes || []);
@@ -540,31 +573,7 @@ export default function ListingApproval() {
         onConfirm={() => startOnboarding()}
         onChanges={() => send(`/api/listings/${token}/changes`, { note })}
       />
-      {data && token && !denied ? (
-        <SetupGuide
-          audience="farm"
-          accountId={token}
-          opened={guideOpen}
-          onOpenedChange={setGuide}
-          facts={farmGuideFacts({
-            name: data.farmName,
-            town: data.location,
-            story: data.story,
-            photo: data.profilePhoto,
-            photoIsLogo: portraitIsLogo(data.profilePhoto),
-            pricedProducts: data.products.filter((product) => product.priceCents > 0).length,
-            bankConnected: bankReady || !!data.onboarding?.payoutConnected,
-            payByCheck: data.onboarding?.payPref === 'check',
-            approvalStarted: !!data.onboarding?.done || data.status === 'sent' || data.status === 'changes_requested' || data.status === 'farm_approved',
-          })}
-          hrefFor={(stepId) => `/listing/${token}?guide=${stepId}`}
-          onOpen={(stepId) => {
-            if (stepId === 'profile' || stepId === 'products') { setStep(null); setFilling(true); }
-            if (stepId === 'photos' || stepId === 'approval') { setStep(null); setFilling(false); }
-            if (stepId === 'bank') setStep('pay');
-          }}
-        />
-      ) : null}
+      {showPageSetup || look === 'page' ? null : guideNode}
       <DownSheet
         open={down}
         busy={busy}
@@ -726,6 +735,14 @@ function Field({ label, value, onChange, onBlur }: { label: string; value: strin
       style={field}
     />
   );
+}
+
+function listingHero(data: Listing): { photo: string; name: string } {
+  const profile = (data.profilePhoto || '').trim();
+  if (profile && profile !== 'placeholder') return { photo: profile, name: data.farmName };
+  const product = data.products.find((item) => item.photoKey && item.photoKey !== 'placeholder');
+  if (product) return { photo: product.photoKey, name: product.name };
+  return { photo: '', name: data.products[0]?.name || data.farmName };
 }
 
 const headline = { fontFamily: 'Inter' as const, fontSize: 28, fontWeight: '600' as const, letterSpacing: -0.6, lineHeight: 34, color: colors.navy, textAlign: 'center' as const };

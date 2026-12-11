@@ -17,7 +17,9 @@ import {
   type GuideAudience,
   type GuideFacts,
   type GuideState,
+  type SetupLook,
 } from '../../../api/src/guide';
+import { LetterLook, OfficialLook, PageLook } from './setupLooks';
 import { useInstallBar, useOverlay } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 
@@ -31,6 +33,10 @@ export function SetupGuide({
   opened,
   onOpenedChange,
   portrait,
+  look = 'card',
+  farmName = '',
+  heroPhoto,
+  heroName,
 }: {
   audience: GuideAudience;
   accountId: string;
@@ -43,6 +49,11 @@ export function SetupGuide({
   onOpenedChange?: (open: boolean) => void;
   /** Optional round photo. Nothing renders when this is empty. */
   portrait?: number | { uri: string } | null;
+  /** Preview only. `card` is the current setup sheet. */
+  look?: SetupLook;
+  farmName?: string;
+  heroPhoto?: string;
+  heroName?: string;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useLayout();
@@ -134,6 +145,30 @@ export function SetupGuide({
   }
 
   const pin = (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute';
+  if (look !== 'card') {
+    const alternate = {
+      view,
+      farmName,
+      heroPhoto,
+      heroName,
+      faqs,
+      questionsOpen,
+      onToggleQuestions: () => setQuestionsOpen((value) => !value),
+      onAction: () => openStep(view.current.id),
+      onNext: goNext,
+      onClose: close,
+      onOpenStep: openStep,
+    };
+    if (!shown) return null;
+    if (look === 'page') return <PageLook {...alternate} />;
+    const screen = (
+      <View style={{ position: pin, top: 0, right: 0, bottom: 0, left: 0, zIndex: 80 }}>
+        {look === 'letter' ? <LetterLook {...alternate} /> : <OfficialLook {...alternate} />}
+      </View>
+    );
+    const hosted = Platform.OS === 'web' && typeof document !== 'undefined' ? createPortal(screen, document.body) : screen;
+    return <View pointerEvents="box-none">{hosted}</View>;
+  }
   const sheet = shown ? (
     <View pointerEvents="box-none" style={{ position: pin, top: 0, right: 0, bottom: 0, left: 0, zIndex: 80 }}>
       <Pressable accessibilityLabel="close setup helper" onPress={close} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.28)' }} />
