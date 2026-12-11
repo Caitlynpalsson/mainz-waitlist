@@ -184,7 +184,7 @@ export function PageLook(props: LookHandlers) {
   const current = view.complete ? null : view.current;
   const progress = view.total ? ((view.complete ? view.total : Math.min(view.total, view.doneCount + 1)) / view.total) * 100 : 0;
   return (
-    <View style={{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.white, paddingBottom: 32 + Math.max(insets.bottom, 34) }}>
+    <View style={[{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.white }, tilesBottom(insets.bottom)]}>
       <View style={pageBar}>
         <Logo size={16} onPress={false} />
         <CloseSetup onPress={props.onClose} />
@@ -200,7 +200,7 @@ export function PageLook(props: LookHandlers) {
       >
         <View style={{ width: `${progress}%`, height: 3, backgroundColor: colors.navy }} />
       </View>
-      <View style={{ marginTop: 32, gap: 8 }}>
+      <View style={{ marginTop: 24, gap: 8 }}>
         {done.map((step) => (
             <Pressable
             key={step.id}
@@ -218,14 +218,14 @@ export function PageLook(props: LookHandlers) {
           <View accessibilityLabel={`${current.title}, current`} style={[tile, tileNow]}>
             <Text style={tileTitle}>{current.title}</Text>
             <Text style={pageTip}>{current.tip}</Text>
-            <SetupButton label={current.action} onPress={props.onAction} />
+            <SetupButton label={current.action} onPress={props.onAction} style={{ marginTop: 16 }} />
             <SetupButton label={following ? 'Next' : 'All set'} onPress={props.onNext} tone="secondary" />
           </View>
         ) : (
           <View accessibilityLabel="You are set" style={[tile, tileNow]}>
             <Text style={tileTitle}>You are set</Text>
             <Text style={pageTip}>{SETUP_DONE_LINE}</Text>
-            <SetupButton label="All set" onPress={props.onClose} />
+            <SetupButton label="All set" onPress={props.onClose} style={{ marginTop: 16 }} />
           </View>
         )}
       </View>
@@ -238,7 +238,7 @@ function GuideExtras({ faqs, questionsOpen, onToggleQuestions, onClose, tone }: 
   useKeyboardFocusRing();
   const answer = tone === 'letter' ? letterAnswer : faq;
   return (
-    <View style={{ marginTop: tone === 'page' ? 28 : 8 }}>
+    <View style={{ marginTop: tone === 'page' ? 16 : 8 }}>
       {faqs.length ? (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionsOpen }} {...keyboardFocus} onPress={onToggleQuestions} style={hit}>
           <Text style={[quiet, tone === 'page' ? { color: setupCaption } : tone === 'letter' ? { color: muted } : null]}>Questions?</Text>
@@ -318,16 +318,21 @@ const letterAnswer = { fontFamily: serif, fontSize: 16, lineHeight: 24, color: '
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textDecorationLine: 'underline' as const };
 const letterLink = { fontFamily: serif, fontSize: 16, color: '#5C4030', textDecorationLine: 'underline' as const };
 const pageBar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
-const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 28, textAlign: 'center' as const };
+const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 16, textAlign: 'center' as const };
 const pageSubtitle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, textAlign: 'center' as const };
-const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 16, textAlign: 'center' as const };
+const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 8, textAlign: 'center' as const };
 const savedNote = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy, marginTop: 8, textAlign: 'center' as const };
 const pageTrack = { height: 3, borderRadius: 99, backgroundColor: '#E6E8EC', marginTop: 8, overflow: 'hidden' as const };
 const pageBtn = { marginTop: 20, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const pageNext = { marginTop: 10, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
-const tile = { borderRadius: 12, padding: 20, borderWidth: 1 };
+const tile = { borderRadius: 12, padding: 16, borderWidth: 1 };
 const tileNow = { backgroundColor: colors.white, borderColor: '#E5E7EB' };
-const tileCompact = { minHeight: 48, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 0, backgroundColor: '#F3F4F6', flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 };
+const tileCompact = { minHeight: 44, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 0, backgroundColor: '#F3F4F6', flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 };
+
+function tilesBottom(inset: number) {
+  if (Platform.OS === 'web') return { paddingBottom: 'calc(48px + env(safe-area-inset-bottom, 0px))' } as object;
+  return { paddingBottom: 48 + inset };
+}
 const checkMark = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
 const compactTitle = { flex: 1, fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy };
 const tileTitle = { fontFamily: 'Inter' as const, fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: colors.navy };
