@@ -13,7 +13,8 @@ import {
   type OnboardingStep,
   type PayPref,
 } from '../../../api/src/listing';
-import { SETUP_PAY_SECURE, SETUP_PAY_TITLE } from '../../../api/src/guide';
+import { BANK_TASK_LINE, SETUP_HELP_LABEL, SETUP_PAY_SECURE, SETUP_PAY_TITLE } from '../../../api/src/guide';
+import { SetupTaskFrame } from './setupTask';
 import { colors } from '../theme';
 import { FoodImage, Pill, PrimaryButton } from './ui';
 
@@ -76,6 +77,49 @@ export function FarmOnboarding({
   const [editing, setEditing] = useState(false);
   const [pickupText, setPickupText] = useState(answers.pickupNote || pickupLines.join('\n'));
   const shown = answers.pickupNote || pickupLines.join('\n');
+
+  if (fromSetup && step === 'pay') {
+    return (
+      <SetupTaskFrame
+        title={payoutPhase === 'connected' ? "You're connected" : SETUP_PAY_TITLE}
+        subtitle={payoutPhase === 'connected' ? 'Paid every Monday. It usually lands in 1 to 3 days.' : BANK_TASK_LINE}
+        onBack={onBack}
+        onDone={onBack}
+      >
+        {payoutPhase === 'choose' ? (
+          <>
+            <Text style={quiet}>{SETUP_PAY_SECURE}</Text>
+            {answers.reachEmail ? null : (
+              <TextInput
+                value={bankEmail}
+                onChangeText={setBankEmail}
+                placeholder="Email for Stripe"
+                placeholderTextColor={colors.gray}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                accessibilityLabel="Email for Stripe"
+                style={field}
+              />
+            )}
+            <View style={{ marginTop: 28, width: '100%' }}>
+              <PrimaryButton
+                label={busy ? 'Opening…' : 'Connect my bank'}
+                disabled={busy || (!answers.reachEmail && !bankEmail.includes('@'))}
+                onPress={() => onConnectBank?.(answers.reachEmail || bankEmail)}
+              />
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Rather get a check?" onPress={() => onPreferCheck?.()} style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }} disabled={busy}>
+              <Text style={setupLink}>Rather get a check?</Text>
+            </Pressable>
+            <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} onPress={() => Linking.openURL(ONBOARDING_SMS).catch(() => undefined)} style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}>
+              <Text style={quiet}>{SETUP_HELP_LABEL}</Text>
+            </Pressable>
+          </>
+        ) : null}
+        {error ? <Text style={quiet}>{error}</Text> : null}
+      </SetupTaskFrame>
+    );
+  }
 
   return (
     <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', alignItems: 'center', paddingTop: 12 }}>
@@ -194,8 +238,8 @@ export function FarmOnboarding({
         </>
       ) : null}
       {error ? <Text style={quiet}>{error}</Text> : null}
-      <Pressable onPress={onBack} style={{ marginTop: 22, minHeight: 44, justifyContent: 'center' }}>
-        <Text style={fromSetup ? setupLink : link}>{backLabel || 'back'}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={backLabel || 'back'} onPress={onBack} style={{ marginTop: 22, minHeight: 44, justifyContent: 'center' }}>
+        <Text style={link}>{backLabel || 'back'}</Text>
       </Pressable>
     </View>
   );

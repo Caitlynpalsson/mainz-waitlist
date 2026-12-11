@@ -9,6 +9,7 @@ import {
   cleanPriceFix,
   draftDisplayPrice,
   listingAppearsInBrowse,
+  listingPhotoIsStock,
   LISTING_CONFIRM_LINE,
   PICKUP_WORKS_LINE,
   howPickupWorks,
@@ -90,6 +91,11 @@ test('a listing product uses a catalog photo and a real price', () => {
   assert.deepEqual(product, { name: 'peaches', priceCents: 300, unit: 'lb', photoKey: 'peach' });
   assert.throws(() => cleanListingProduct({ name: 'milk', priceCents: 10, unit: 'jug', photoKey: 'cow' }), /price/);
   assert.throws(() => cleanListingProduct({ name: 'milk', priceCents: 400, unit: 'jug', photoKey: 'not-a-photo' }), /catalog/);
+  assert.equal(listingPhotoIsStock('peach'), true);
+  assert.equal(listingPhotoIsStock('placeholder'), true);
+  assert.equal(listingPhotoIsStock(''), true);
+  assert.equal(listingPhotoIsStock('data:image/jpeg;base64,abc'), false);
+  assert.equal(listingPhotoIsStock('https://example.com/farm.jpg'), false);
   assert.equal(SAMPLE_LISTING_TOKEN.startsWith('lk_'), true);
   assert.equal(isListingToken(SAMPLE_LISTING_TOKEN), true);
   assert.equal(isListingToken('lk_' + 'a'.repeat(32)), true);

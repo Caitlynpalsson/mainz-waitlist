@@ -671,6 +671,14 @@ export function previewFarmCsv(text: string, foods: CatalogMatch[]): CsvPreview 
   return { farms: [...groups.values()], rowProblems, unmatched: [...unmatched] };
 }
 
+/** A catalog key or an empty slot. A farm upload is a data URL or a web address. */
+export function listingPhotoIsStock(photo: string | null | undefined): boolean {
+  const value = String(photo || '').trim();
+  if (!value || value === 'placeholder') return true;
+  if (value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://')) return false;
+  return true;
+}
+
 export function listingShowsForm(productCount: number): boolean {
   return productCount === 0;
 }

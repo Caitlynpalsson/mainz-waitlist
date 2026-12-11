@@ -18,6 +18,15 @@ export function setupLook(value: unknown): SetupLook {
 
 export const SETUP_PAGE_SUBTITLE = 'Set up your farm page';
 export const SETUP_DONE_LINE = 'Nice work. Text support if a step feels stuck.';
+export const PHOTO_TASK_TITLE = 'Your photos';
+export const PHOTO_TASK_LINE = 'Tap a product to add your own photo. Stock photos are fine for now.';
+export const PROFILE_TASK_TITLE = 'Your profile';
+export const PROFILE_TASK_LINE = 'Your name, your town, and one warm line about the farm.';
+export const PRODUCTS_TASK_TITLE = 'Products and prices';
+export const PRODUCTS_TASK_LINE = 'Add what you sell and the price you set.';
+export const BANK_TASK_LINE = 'Connect your bank, or choose a check.';
+export const APPROVAL_TASK_TITLE = 'Approval';
+export const APPROVAL_TASK_LINE = 'Our team gives the page a look. Approval is a process, and we walk it with you.';
 
 export const SHOPPER_PREVIEW_HEADING = "Here's how your page looks to shoppers";
 

@@ -12,7 +12,9 @@ import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, typ
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
-import { SHOPPER_PREVIEW_HEADING, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
+import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, SHOPPER_PREVIEW_HEADING, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
+import { PhotoTask, SetupTaskFrame } from '../../../src/components/setupTask';
+import { prepareFarmerPhoto } from '../../../src/lib/uploadPhoto';
 import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
@@ -80,6 +82,8 @@ export default function ListingApproval() {
   const [bankReady, setBankReady] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [setupFocus, setSetupFocus] = useState<string | null>(null);
+  const [photoDrafts, setPhotoDrafts] = useState<Record<string, string>>({});
+  const [photoNote, setPhotoNote] = useState('');
 
   useEffect(() => {
     if (typeof params.guide === 'string' && params.guide) setGuideOpen(true);
@@ -101,6 +105,17 @@ export default function ListingApproval() {
     setSetupFocus(null);
     setStep(null);
     setFilling(false);
+  }
+
+  async function pickPhoto(product: Product) {
+    setPhotoNote('');
+    const prepared = await prepareFarmerPhoto();
+    if (!prepared.ok) {
+      if (prepared.reason) setPhotoNote(prepared.reason.charAt(0).toUpperCase() + prepared.reason.slice(1));
+      return;
+    }
+    setPhotoDrafts((prev) => ({ ...prev, [String(product.id || product.name)]: prepared.dataUrl }));
+    setPhotoNote('Photo added.');
   }
 
   function take(next: Listing, first: boolean) {
@@ -326,7 +341,10 @@ export default function ListingApproval() {
   const denied = data?.status === 'farm_denied' || data?.removed === true;
   const preview = !!data && !denied && !approved && !filling;
   const look = setupLook(params.look);
-  const pageTask = look === 'page' && guideOpen && (setupFocus === 'photos' || setupFocus === 'approval') && !step && !filling;
+  const photoTask = look === 'page' && guideOpen && setupFocus === 'photos' && !step && !filling;
+  const approvalTask = look === 'page' && guideOpen && setupFocus === 'approval' && !step && !filling;
+  const profileTask = look === 'page' && guideOpen && filling && setupFocus === 'profile';
+  const productsTask = look === 'page' && guideOpen && filling && setupFocus === 'products';
   const showPageSetup = look === 'page' && guideOpen && preview && !step && !setupFocus;
   const hero = data ? { photo: farmHeroPhoto(data.profilePhoto), name: data.farmName } : { photo: '', name: '' };
   const fromTiles = look === 'page' && guideOpen && setupFocus === 'bank';
@@ -424,7 +442,45 @@ export default function ListingApproval() {
             <Text style={{ ...storyStyle, marginTop: 16 }}>{LISTING_THANKS_LINE}</Text>
           </View>
         ) : null}
-        {!step && data && !denied && !approved && filling ? (
+        {profileTask && data ? (
+          <SetupTaskFrame title={PROFILE_TASK_TITLE} subtitle={PROFILE_TASK_LINE} onBack={backToSetup} onDone={() => { void save(data.products).then(() => backToSetup()); }}>
+            <Field label="Farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} />
+            <Field label="Your name" value={farmerNames} onChange={setFarmerNames} onBlur={() => save(data.products)} />
+            <Field label="Town" value={town} onChange={setTown} onBlur={() => save(data.products)} />
+            <Field label="One line about the farm" value={story} onChange={setStory} onBlur={() => save(data.products)} />
+            {formError ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{formError}</Text> : null}
+          </SetupTaskFrame>
+        ) : null}
+        {productsTask && data ? (
+          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={backToSetup}>
+            {data.products.map((product, index) => (
+              <View key={`${product.name}-${index}`} style={{ alignItems: 'center', marginTop: 22, width: '100%' }}>
+                <Text style={productName}>{product.name.charAt(0).toUpperCase() + product.name.slice(1)}</Text>
+                <Text style={quiet}>{product.priceCents ? `${(product.priceCents / 100).toFixed(2)} / ${product.unit}` : 'No price yet'}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product.name}`} onPress={() => save(data.products.filter((_, i) => i !== index))} style={{ marginTop: 8, padding: 8 }}>
+                  <Text style={quiet}>Remove</Text>
+                </Pressable>
+              </View>
+            ))}
+            <Field label="Search foods" value={query} onChange={setQuery} />
+            {foods.slice(0, 6).map((food) => (
+              <Pressable key={food.id} accessibilityRole="button" onPress={() => { setPicked(food); setDraftPrice(''); }} style={{ paddingVertical: 8 }}>
+                <Text style={{ fontFamily: 'Inter', fontSize: 15, color: picked?.id === food.id ? colors.navy : colors.gray, fontWeight: picked?.id === food.id ? '600' : '400' }}>{food.name.charAt(0).toUpperCase() + food.name.slice(1)}</Text>
+              </Pressable>
+            ))}
+            {picked ? (
+              <View style={{ width: '100%', alignItems: 'center' }}>
+                <Text style={{ ...quiet, marginTop: 8 }}>{picked.name.charAt(0).toUpperCase() + picked.name.slice(1)} · {picked.unit}</Text>
+                <Field label="Price in dollars" value={draftPrice} onChange={setDraftPrice} />
+                <Pressable accessibilityRole="button" onPress={addPicked} style={{ marginTop: 12, padding: 10 }}>
+                  <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: colors.navy }}>Add {picked.name.charAt(0).toUpperCase() + picked.name.slice(1)}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {formError ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{formError}</Text> : null}
+          </SetupTaskFrame>
+        ) : null}
+        {!step && data && !denied && !approved && filling && !profileTask && !productsTask ? (
           <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
             {look === 'page' && guideOpen ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={backToSetup} style={backToSetupRow}>
@@ -469,18 +525,27 @@ export default function ListingApproval() {
             ) : null}
           </View>
         ) : null}
-        {!step && preview && data ? (
+        {!step && preview && data && photoTask ? (
+          <PhotoTask
+            products={data.products}
+            drafts={photoDrafts}
+            cols={shopCols}
+            cell={cell}
+            gap={gap}
+            note={photoNote}
+            onPick={(product) => { void pickPhoto(product); }}
+            onAdd={() => { setSetupFocus('products'); setFilling(true); setStep(null); }}
+            onBack={backToSetup}
+            onDone={backToSetup}
+          />
+        ) : null}
+        {!step && preview && data && approvalTask ? (
+          <SetupTaskFrame title={APPROVAL_TASK_TITLE} subtitle={APPROVAL_TASK_LINE} onBack={backToSetup} onDone={backToSetup} />
+        ) : null}
+        {!step && preview && data && !photoTask && !approvalTask ? (
           <>
             {showPageSetup ? guideNode : null}
-            {pageTask ? (
-              <View style={{ width: '100%', marginBottom: 8 }}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={backToSetup} style={backToSetupRow}>
-                  <Text style={backToSetupText}>Back to setup</Text>
-                </Pressable>
-                {setupFocus === 'approval' ? <Text style={approvalNote}>Our team gives the page a look. Approval is a process, and we walk it with you.</Text> : null}
-              </View>
-            ) : null}
-            {showPageSetup || pageTask ? null : <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
+            {showPageSetup ? null : <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
               <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 32, marginBottom: 10 }}>
                 <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
                   {searchOpen ? null : <ProductSearchIcon onPress={() => setSearchOpen(true)} />}
