@@ -414,7 +414,7 @@ export default function ListingApproval() {
                 <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
                   {searchOpen ? null : <ProductSearchIcon onPress={() => setSearchOpen(true)} />}
                 </View>
-                <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
+                <View style={{ opacity: sheet || down || guideOpen ? 0 : 1 }} pointerEvents={sheet || down || guideOpen ? 'none' : 'auto'}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="this is my farm"
@@ -449,7 +449,7 @@ export default function ListingApproval() {
                   <Text style={bannerTitle}>made with love for {data.farmName.toLowerCase()} 🌱</Text>
                   <Text style={bannerBody}>we built this page for you from your website. it's yours. tap to make it official, change anything, or take it down anytime.</Text>
                   <TextUsLine style={bannerTextUs} />
-                  <View style={{ marginTop: 16, width: '100%', maxWidth: 320 }}>
+                  <View style={{ marginTop: 16, width: '100%', maxWidth: 320, opacity: guideOpen ? 0 : 1 }} pointerEvents={guideOpen ? 'none' : 'auto'}>
                     <PrimaryButton label="this is my farm" disabled={busy} onPress={() => setGuide(true)} />
                   </View>
                   <View style={bannerLinks}>

@@ -57,15 +57,25 @@ test('the helper walks one farm step at a time and remembers a rep tap', () => {
 
 test('faq search stays on the canned answers and never names a farm phone', async () => {
   const fees = searchFaqs('farm', 'keep');
+  assert.equal(fees[0].q, 'How much do I keep?');
   assert.equal(fees.some((item) => item.a.includes('100%')), true);
   assert.equal(searchFaqs('farm', 'monday')[0].a.includes('1 to 3 days'), true);
-  assert.equal(searchFaqs('farm', 'bank')[0].a.includes('secured by stripe'), true);
-  assert.equal(searchFaqs('farm', 'check')[0].a.toLowerCase().includes('rather get a check'), true);
+  assert.equal(searchFaqs('farm', 'monday')[0].a.includes('Monday'), true);
+  assert.deepEqual(searchFaqs('farm', '').map((item) => item.id), ['keep', 'monday', 'check']);
+  assert.equal(searchFaqs('farm', 'bank details').length, 0);
+  assert.equal(searchFaqs('farm', 'reps').length, 0);
+  const bank = FARM_STEPS.find((step) => step.id === 'bank');
+  assert.equal(bank?.tip, "You'll connect your bank on Stripe's secure page, so we never see your bank details. Rather get a check? That works too.");
+  assert.equal(FARM_STEPS.find((step) => step.id === 'photos')?.tip, 'A real photo helps people trust you. A stock photo is fine until you have one.');
+  assert.equal(/goes live/i.test(JSON.stringify(FARM_STEPS)), false);
+  assert.equal(searchFaqs('farm', 'check')[0].q, 'Can I get a check instead?');
   const earn = await cannedAnswerer().answer({ audience: 'rep', question: 'how much do reps earn?' });
   assert.equal(earn.source, 'canned');
   assert.equal(earn.text.includes('3%'), true);
+  assert.equal(earn.text.includes('The Main Course service fee'), true);
+  assert.equal(cannedReply({ audience: 'farm', question: 'how much do reps earn?' }).text, GUIDE_FALLBACK);
   assert.equal(cannedReply({ audience: 'farm', question: 'what is the weather' }).text, GUIDE_FALLBACK);
-  const blob = JSON.stringify(GUIDE_FAQS);
+  const blob = JSON.stringify(GUIDE_FAQS) + JSON.stringify(FARM_STEPS);
   assert.equal(blob.includes('\u2014'), false);
   assert.equal(blob.includes(GUIDE_TEXT_US), false);
   assert.equal(/\b\d{3}-\d{3}-\d{4}\b/.test(blob), false);

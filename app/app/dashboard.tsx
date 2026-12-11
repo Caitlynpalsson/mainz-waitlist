@@ -300,7 +300,7 @@ export default function Dashboard() {
                 <View style={progressCard}>
                   <Text style={packKicker}>finish setup · {done} of 5</Text>
                   <ProgressBar value={done} max={5} />
-                  <Text style={packName}>{nextStep?.action || 'you are set'}</Text>
+                  <Text style={packName}>{(nextStep?.action || 'you are set').toLowerCase()}</Text>
                   <Text style={packMeta}>you keep 100% of your food price.</Text>
                   <Pressable onPress={() => setStandTab('setup')} style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: polish.ink }}>see all steps</Text>

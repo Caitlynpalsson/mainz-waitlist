@@ -45,7 +45,7 @@ export function SetupGuide({
   portrait?: number | { uri: string } | null;
 }) {
   const insets = useSafeAreaInsets();
-  const { width } = useLayout();
+  const { width, height } = useLayout();
   const narrow = width < 720;
   const key = guideStorageKey(audience, accountId);
   const [state, setState] = useState<GuideState | null>(null);
@@ -95,8 +95,8 @@ export function SetupGuide({
   if (!state) return null;
   const view = guideView(audience, facts, state);
   const faqs = GUIDE_FAQS.filter((item) => item.audiences.includes(audience));
-  const bankFaqs = faqs.filter((item) => item.id === 'keep' || item.id === 'monday' || item.id === 'bank');
   const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !shown ? 76 : 0);
+  const scrollMax = Math.max(220, Math.round(height * 0.86) - 168);
 
   function goTo(href: string) {
     const guide = new URL(href, 'https://themaincoursemarket.com').searchParams.get('guide');
@@ -155,7 +155,7 @@ export function SetupGuide({
           overflow: 'hidden',
         }}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 18 + Math.max(insets.bottom, 12) }}>
+        <View style={{ paddingHorizontal: 18, paddingTop: 18, backgroundColor: colors.cream }}>
           {audience === 'farm' ? (
             <View style={whoRow}>
               {portrait ? <Image source={portrait} accessibilityLabel="Caty" style={whoPhoto} /> : null}
@@ -175,18 +175,20 @@ export function SetupGuide({
           >
             <View style={{ width: `${view.total ? (view.doneCount / view.total) * 100 : 0}%`, height: 6, backgroundColor: colors.peri }} />
           </View>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: scrollMax, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 18 + Math.max(insets.bottom, 12) }}>
           {view.steps.filter((step) => step.done).map((step) => (
-            <Text key={step.id} style={check} accessibilityLabel={`${cap(step.title)}, done`}>✓ {cap(step.title)}</Text>
+            <Text key={step.id} style={check} accessibilityLabel={`${step.title}, done`}>✓ {step.title}</Text>
           ))}
-          <Text style={title}>{view.complete ? 'You are set' : cap(view.current.title)}</Text>
-          <Text style={body}>{view.complete ? 'Nice work. Text Caty if a step feels stuck.' : cap(view.current.tip)}</Text>
+          <Text style={title}>{view.complete ? 'You are set' : view.current.title}</Text>
+          <Text style={body}>{view.complete ? 'Nice work. Text Caty if a step feels stuck.' : view.current.tip}</Text>
           {view.complete ? (
             <Pressable accessibilityRole="button" accessibilityLabel="All set" onPress={close} style={action}>
               <Text style={actionText}>All set</Text>
             </Pressable>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={cap(view.current.action)} onPress={() => openStep(view.current.id)} style={action}>
-              <Text style={actionText}>{cap(view.current.action)}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={view.current.action} onPress={() => openStep(view.current.id)} style={action}>
+              <Text style={actionText}>{view.current.action}</Text>
             </Pressable>
           )}
           {view.complete ? null : (
@@ -194,16 +196,13 @@ export function SetupGuide({
               <Text style={nextText}>{following ? 'Next' : 'All set'}</Text>
             </Pressable>
           )}
-          {view.current.id === 'bank' ? bankFaqs.map((item) => (
-            <Text key={item.id} style={faq}>{cap(item.q)} {cap(item.a)}</Text>
-          )) : null}
           {faqs.length ? (
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionsOpen }} onPress={() => setQuestionsOpen((open) => !open)} style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}>
               <Text style={quiet}>Questions?</Text>
             </Pressable>
           ) : null}
-          {questionsOpen ? faqs.filter((item) => view.current.id !== 'bank' || !bankFaqs.some((bank) => bank.id === item.id)).map((item) => (
-            <Text key={item.id} style={faq}>{cap(item.q)} {cap(item.a)}</Text>
+          {questionsOpen ? faqs.map((item) => (
+            <Text key={item.id} style={faq}>{item.q} {item.a}</Text>
           )) : null}
           <Pressable accessibilityRole="link" accessibilityLabel={`Text Caty ${GUIDE_TEXT_US}`} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={{ marginTop: 4, minHeight: 44, justifyContent: 'center' }}>
             <Text style={link}>Text Caty {GUIDE_TEXT_US}</Text>
@@ -243,12 +242,6 @@ export function SetupGuide({
       )}
     </View>
   );
-}
-
-function cap(text: string): string {
-  const value = text.trim();
-  if (!value) return value;
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 const whoRow = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, marginBottom: 14 };

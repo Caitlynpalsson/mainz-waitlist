@@ -14,18 +14,18 @@ export type GuideStep = {
 };
 
 export const FARM_STEPS: GuideStep[] = [
-  { id: 'profile', title: 'your profile', tip: 'your name, your town, and one warm line about the farm.', action: 'fill in your profile' },
-  { id: 'products', title: 'products and prices', tip: 'add what you sell and the price you set.', action: 'add a price' },
-  { id: 'photos', title: 'photos', tip: 'a real photo helps people trust you. a stock photo is fine until you have one.', action: 'check your photos' },
-  { id: 'bank', title: 'connect your bank', tip: "stripe's secure page takes the bank. we never see those details. rather get a check? that works too.", action: 'connect my bank' },
-  { id: 'approval', title: 'approval', tip: 'our team gives the page a look. approval is a process, and we walk it with you.', action: 'see the approval step' },
+  { id: 'profile', title: 'Your profile', tip: 'Your name, your town, and one warm line about the farm.', action: 'Fill in your profile' },
+  { id: 'products', title: 'Products and prices', tip: 'Add what you sell and the price you set.', action: 'Add a price' },
+  { id: 'photos', title: 'Photos', tip: 'A real photo helps people trust you. A stock photo is fine until you have one.', action: 'Check your photos' },
+  { id: 'bank', title: 'Connect your bank', tip: "You'll connect your bank on Stripe's secure page, so we never see your bank details. Rather get a check? That works too.", action: 'Connect my bank' },
+  { id: 'approval', title: 'Approval', tip: 'Our team gives the page a look. Approval is a process, and we walk it with you.', action: 'See the approval step' },
 ];
 
 export const REP_STEPS: GuideStep[] = [
-  { id: 'share', title: 'your share link', tip: 'send your link. farms apply. shoppers hop on the list.', action: 'copy your link' },
-  { id: 'qr', title: 'your qr code', tip: 'the code is on this page. save the card if you want to hand it to someone.', action: 'show your qr' },
-  { id: 'farm', title: 'your first farm', tip: 'one farm who uses your link starts your desk.', action: 'invite a farm' },
-  { id: 'shoppers', title: 'your first shoppers', tip: 'shoppers you bring show on the board. no cash for shoppers.', action: 'invite a shopper' },
+  { id: 'share', title: 'Your share link', tip: 'Send your link. Farms apply. Shoppers hop on the list.', action: 'Copy your link' },
+  { id: 'qr', title: 'Your QR code', tip: 'The code is on this page. Save the card if you want to hand it to someone.', action: 'Show your QR' },
+  { id: 'farm', title: 'Your first farm', tip: 'One farm who uses your link starts your desk.', action: 'Invite a farm' },
+  { id: 'shoppers', title: 'Your first shoppers', tip: 'Shoppers you bring show on the board. No cash for shoppers.', action: 'Invite a shopper' },
 ];
 
 /** These two are done when the rep does them. The rest follow real account facts. */
@@ -149,33 +149,27 @@ export type GuideFaq = { id: string; q: string; a: string; audiences: GuideAudie
 export const GUIDE_FAQS: GuideFaq[] = [
   {
     id: 'keep',
-    q: 'how much do i keep?',
-    a: 'you keep 100% of your food price. we do not take a fee from the farm. shoppers pay a 10% service fee and delivery. your rep\'s 3% comes from our cut, not yours.',
+    q: 'How much do I keep?',
+    a: 'You keep 100% of your food price. We do not take a fee from the farm. Shoppers pay a 10% service fee and delivery. Your rep\'s 3% comes from our cut, not yours.',
     audiences: ['farm'],
   },
   {
     id: 'monday',
-    q: 'when do i get paid?',
-    a: 'paid every monday, usually lands in 1 to 3 days.',
-    audiences: ['farm'],
-  },
-  {
-    id: 'bank',
-    q: 'do you see my bank details?',
-    a: "you'll connect your bank on stripe's secure page. we never see your bank details. secured by stripe.",
+    q: 'When do I get paid?',
+    a: 'You are paid every Monday. It usually lands in 1 to 3 days.',
     audiences: ['farm'],
   },
   {
     id: 'check',
-    q: 'can i get a check instead?',
-    a: "rather get a check? yes. pick that on the pay step and we'll set it up with you.",
+    q: 'Can I get a check instead?',
+    a: "Rather get a check? Yes. Pick that on the pay step and we'll set it up with you.",
     audiences: ['farm'],
   },
   {
     id: 'rep',
-    q: 'how much do reps earn?',
-    a: "reps earn 3% of the food their farms sell, for as long as those farms sell. it comes from the main course service fee, not from the farm. shoppers do not pay a rep.",
-    audiences: ['farm', 'rep'],
+    q: 'How much do reps earn?',
+    a: 'Reps earn 3% of the food their farms sell, for as long as those farms sell. It comes from The Main Course service fee, not from the farm. Shoppers do not pay a rep.',
+    audiences: ['rep'],
   },
 ];
 
