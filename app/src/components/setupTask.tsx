@@ -1,5 +1,7 @@
 import { type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
+import { createPortal } from 'react-dom';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from './logo';
 import { FoodImage, Grid } from './ui';
 import { colors } from '../theme';
@@ -13,15 +15,32 @@ export function SetupTaskFrame({
   onBack,
   onDone,
   children,
+  pinDone = false,
+  hideDone = false,
 }: {
   title: string;
   subtitle: string;
   onBack: () => void;
   onDone: () => void;
   children?: ReactNode;
+  /** Keep Done on screen while the list scrolls. */
+  pinDone?: boolean;
+  hideDone?: boolean;
 }) {
+  const insets = useSafeAreaInsets();
+  const done = hideDone ? null : (
+    <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={onDone} style={[doneBtn, pinDone ? { marginTop: 0 } : null]}>
+      <Text style={doneText}>Done</Text>
+    </Pressable>
+  );
+  const pinned = pinDone && done ? (
+    <View style={[pinBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      {done}
+    </View>
+  ) : null;
+  const hosted = pinned && Platform.OS === 'web' && typeof document !== 'undefined' ? createPortal(pinned, document.body) : pinned;
   return (
-    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white }}>
+    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white, paddingBottom: pinDone ? 96 : 0 }}>
       <View style={bar}>
         <Logo size={16} onPress={false} />
         <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={onBack} style={backBtn}>
@@ -31,9 +50,7 @@ export function SetupTaskFrame({
       <Text style={titleStyle}>{title}</Text>
       <Text style={subStyle}>{subtitle}</Text>
       {children}
-      <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={onDone} style={doneBtn}>
-        <Text style={doneText}>Done</Text>
-      </Pressable>
+      {pinDone ? hosted : done}
     </View>
   );
 }
@@ -119,6 +136,18 @@ const backText = { fontFamily: 'Inter' as const, fontSize: 13, fontWeight: '600'
 const titleStyle = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 28 };
 const subStyle = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.ink, textAlign: 'center' as const, marginTop: 8 };
 const doneBtn = { marginTop: 28, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const pinBar = {
+  position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+  zIndex: 50,
+  backgroundColor: colors.white,
+  borderTopWidth: 1,
+  borderTopColor: colors.hair,
+  paddingHorizontal: 20,
+  paddingTop: 12,
+};
 const doneText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.white };
 const noteStyle = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy, textAlign: 'center' as const, marginTop: 16 };
 const nameStyle = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, marginTop: 10 };

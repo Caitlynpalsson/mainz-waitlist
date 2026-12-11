@@ -7,7 +7,7 @@ import { FarmBelow } from '../../../src/components/farmBelow';
 import { Cap, FarmAvatar, FoodImage, FulfillmentPills, Grid, PrimaryButton, ShopCard, Wrap, useBoxWidth } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { colors, useLayout } from '../../../src/theme';
-import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, draftDisplayPrice, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
+import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, displayTown, draftDisplayPrice, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
 import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, type OnboardingAnswers } from '../../../src/components/farmOnboarding';
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
@@ -84,6 +84,7 @@ export default function ListingApproval() {
   const [setupFocus, setSetupFocus] = useState<string | null>(null);
   const [photoDrafts, setPhotoDrafts] = useState<Record<string, string>>({});
   const [photoNote, setPhotoNote] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
 
   useEffect(() => {
     if (typeof params.guide === 'string' && params.guide) setGuideOpen(true);
@@ -444,35 +445,48 @@ export default function ListingApproval() {
         ) : null}
         {profileTask && data ? (
           <SetupTaskFrame title={PROFILE_TASK_TITLE} subtitle={PROFILE_TASK_LINE} onBack={backToSetup} onDone={() => { void save(data.products).then(() => backToSetup()); }}>
-            <Field label="Farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} />
-            <Field label="Your name" value={farmerNames} onChange={setFarmerNames} onBlur={() => save(data.products)} />
-            <Field label="Town" value={town} onChange={setTown} onBlur={() => save(data.products)} />
-            <Field label="One line about the farm" value={story} onChange={setStory} onBlur={() => save(data.products)} />
+            <LabeledField label="Farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} />
+            <LabeledField label="Your name" value={farmerNames} onChange={setFarmerNames} onBlur={() => save(data.products)} />
+            <LabeledField label="Town" value={displayTown(town)} onChange={setTown} onBlur={() => save(data.products)} />
+            <LabeledField label="About your farm" value={story} onChange={setStory} onBlur={() => save(data.products)} />
             {formError ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{formError}</Text> : null}
           </SetupTaskFrame>
         ) : null}
         {productsTask && data ? (
-          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={backToSetup}>
+          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={backToSetup} pinDone>
             {data.products.map((product, index) => (
-              <View key={`${product.name}-${index}`} style={{ alignItems: 'center', marginTop: 22, width: '100%' }}>
-                <Text style={productName}>{product.name.charAt(0).toUpperCase() + product.name.slice(1)}</Text>
-                <Text style={quiet}>{product.priceCents ? `${(product.priceCents / 100).toFixed(2)} / ${product.unit}` : 'No price yet'}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product.name}`} onPress={() => save(data.products.filter((_, i) => i !== index))} style={{ marginTop: 8, padding: 8 }}>
-                  <Text style={quiet}>Remove</Text>
-                </Pressable>
+              <View key={`${product.name}-${index}`} style={{ marginTop: 18, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy }}>{product.name.charAt(0).toUpperCase() + product.name.slice(1)}</Text>
+                  <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 2 }}>{product.priceCents ? `${(product.priceCents / 100).toFixed(2)} / ${product.unit}` : 'No price yet'}</Text>
+                </View>
+                {confirmRemove === index ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Confirm remove ${product.name}`} onPress={() => { setConfirmRemove(null); void save(data.products.filter((_, i) => i !== index)); }} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: colors.red }}>Remove</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Cancel remove" onPress={() => setConfirmRemove(null)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.gray }}>Cancel</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product.name}`} onPress={() => setConfirmRemove(index)} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.gray }}>Remove</Text>
+                  </Pressable>
+                )}
               </View>
             ))}
-            <Field label="Search foods" value={query} onChange={setQuery} />
-            {foods.slice(0, 6).map((food) => (
-              <Pressable key={food.id} accessibilityRole="button" onPress={() => { setPicked(food); setDraftPrice(''); }} style={{ paddingVertical: 8 }}>
+            <LabeledField label="Search foods" value={query} onChange={setQuery} />
+            {[...foods].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8).map((food) => (
+              <Pressable key={food.id} accessibilityRole="button" accessibilityLabel={food.name} onPress={() => { setPicked(food); setDraftPrice(''); }} style={{ paddingVertical: 10, minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: 'Inter', fontSize: 15, color: picked?.id === food.id ? colors.navy : colors.gray, fontWeight: picked?.id === food.id ? '600' : '400' }}>{food.name.charAt(0).toUpperCase() + food.name.slice(1)}</Text>
               </Pressable>
             ))}
             {picked ? (
-              <View style={{ width: '100%', alignItems: 'center' }}>
-                <Text style={{ ...quiet, marginTop: 8 }}>{picked.name.charAt(0).toUpperCase() + picked.name.slice(1)} · {picked.unit}</Text>
-                <Field label="Price in dollars" value={draftPrice} onChange={setDraftPrice} />
-                <Pressable accessibilityRole="button" onPress={addPicked} style={{ marginTop: 12, padding: 10 }}>
+              <View style={{ width: '100%', marginTop: 8 }}>
+                <Text style={{ fontFamily: 'Inter', fontSize: 14, color: colors.ink }}>{picked.name.charAt(0).toUpperCase() + picked.name.slice(1)} · {picked.unit}</Text>
+                <LabeledField label="Price in dollars" value={draftPrice} onChange={setDraftPrice} />
+                <Pressable accessibilityRole="button" onPress={addPicked} style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}>
                   <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: colors.navy }}>Add {picked.name.charAt(0).toUpperCase() + picked.name.slice(1)}</Text>
                 </Pressable>
               </View>
@@ -830,6 +844,25 @@ function DownPortrait({ photo, name }: { photo?: string; name: string }) {
   );
 }
 
+function LabeledField({ label, value, onChange, onBlur }: { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void }) {
+  return (
+    <View style={{ width: '100%', marginTop: 16 }}>
+      <Text style={fieldLabel}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        onBlur={onBlur}
+        placeholder={label}
+        placeholderTextColor={colors.gray}
+        autoCapitalize="sentences"
+        autoCorrect={false}
+        accessibilityLabel={label}
+        style={labeledInput}
+      />
+    </View>
+  );
+}
+
 function Field({ label, value, onChange, onBlur }: { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void }) {
   return (
     <TextInput
@@ -891,4 +924,6 @@ const backToSetupRow = { alignSelf: 'flex-start' as const, minHeight: 44, justif
 const backToSetupText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
 const approvalNote = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: colors.ink, marginTop: 8, marginBottom: 12 };
 const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 12, marginTop: 16, width: '100%' as const };
+const fieldLabel = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
+const labeledInput = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 4, width: '100%' as const };
 const priceField = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 6 };

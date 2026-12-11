@@ -85,6 +85,7 @@ export function FarmOnboarding({
         subtitle={payoutPhase === 'connected' ? 'Paid every Monday. It usually lands in 1 to 3 days.' : BANK_TASK_LINE}
         onBack={onBack}
         onDone={onBack}
+        hideDone
       >
         {payoutPhase === 'choose' ? (
           <>

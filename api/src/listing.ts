@@ -671,6 +671,18 @@ export function previewFarmCsv(text: string, foods: CatalogMatch[]): CsvPreview 
   return { farms: [...groups.values()], rowProblems, unmatched: [...unmatched] };
 }
 
+/** Show a stored town like "sample town, ut" as "Sample Town, UT". Storage stays as entered. */
+export function displayTown(raw: string | null | undefined): string {
+  const text = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  return text.split(/(\s+|,+)/).map((part) => {
+    if (!part || /^[\s,]+$/.test(part)) return part;
+    if (/^[a-z]{2}$/i.test(part)) return part.toUpperCase();
+    const lower = part.toLowerCase();
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  }).join('');
+}
+
 /** A catalog key or an empty slot. A farm upload is a data URL or a web address. */
 export function listingPhotoIsStock(photo: string | null | undefined): boolean {
   const value = String(photo || '').trim();

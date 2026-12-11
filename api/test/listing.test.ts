@@ -9,6 +9,7 @@ import {
   cleanPriceFix,
   draftDisplayPrice,
   listingAppearsInBrowse,
+  displayTown,
   listingPhotoIsStock,
   LISTING_CONFIRM_LINE,
   PICKUP_WORKS_LINE,
@@ -96,6 +97,9 @@ test('a listing product uses a catalog photo and a real price', () => {
   assert.equal(listingPhotoIsStock(''), true);
   assert.equal(listingPhotoIsStock('data:image/jpeg;base64,abc'), false);
   assert.equal(listingPhotoIsStock('https://example.com/farm.jpg'), false);
+  assert.equal(displayTown('sample town, ut'), 'Sample Town, UT');
+  assert.equal(displayTown('  spanish fork '), 'Spanish Fork');
+  assert.equal(displayTown(''), '');
   assert.equal(SAMPLE_LISTING_TOKEN.startsWith('lk_'), true);
   assert.equal(isListingToken(SAMPLE_LISTING_TOKEN), true);
   assert.equal(isListingToken('lk_' + 'a'.repeat(32)), true);
