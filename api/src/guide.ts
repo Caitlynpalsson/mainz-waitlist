@@ -18,7 +18,7 @@ export const FARM_STEPS: GuideStep[] = [
   { id: 'products', title: 'products and prices', tip: 'add what you sell and the price you set.', action: 'add a price' },
   { id: 'photos', title: 'photos', tip: 'a real photo helps people trust you. a stock photo is fine until you have one.', action: 'check your photos' },
   { id: 'bank', title: 'connect your bank', tip: "stripe's secure page takes the bank. we never see those details. rather get a check? that works too.", action: 'connect my bank' },
-  { id: 'approval', title: 'approval', tip: 'our team gives the page a look. approval is a process. it does not go live by itself.', action: 'see the approval step' },
+  { id: 'approval', title: 'approval', tip: 'our team gives the page a look. approval is a process, and we walk it with you.', action: 'see the approval step' },
 ];
 
 export const REP_STEPS: GuideStep[] = [

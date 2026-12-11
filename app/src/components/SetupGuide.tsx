@@ -1,18 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { createPortal } from 'react-dom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
   GUIDE_SMS,
   GUIDE_TEXT_US,
+  GUIDE_FAQS,
   cannedAnswerer,
   guideStorageKey,
   guideView,
   markGuideStep,
   readGuideState,
-  searchFaqs,
   type GuideAnswerer,
   type GuideAudience,
   type GuideFacts,
@@ -30,6 +30,7 @@ export function SetupGuide({
   answerer = cannedAnswerer(),
   opened,
   onOpenedChange,
+  portrait,
 }: {
   audience: GuideAudience;
   accountId: string;
@@ -40,6 +41,8 @@ export function SetupGuide({
   /** When set, the card stays closed until the parent opens it. Saved steps are still restored. */
   opened?: boolean;
   onOpenedChange?: (open: boolean) => void;
+  /** Optional round photo. Nothing renders when this is empty. */
+  portrait?: number | { uri: string } | null;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useLayout();
@@ -47,8 +50,7 @@ export function SetupGuide({
   const key = guideStorageKey(audience, accountId);
   const [state, setState] = useState<GuideState | null>(null);
   const [open, setOpen] = useState(false);
-  const [ask, setAsk] = useState('');
-  const [reply, setReply] = useState('');
+  const [questionsOpen, setQuestionsOpen] = useState(false);
   const installBar = useInstallBar();
   const controlled = onOpenedChange != null;
   const shown = controlled ? !!opened : open;
@@ -92,7 +94,8 @@ export function SetupGuide({
 
   if (!state) return null;
   const view = guideView(audience, facts, state);
-  const faqs = searchFaqs(audience, ask);
+  const faqs = GUIDE_FAQS.filter((item) => item.audiences.includes(audience));
+  const bankFaqs = faqs.filter((item) => item.id === 'keep' || item.id === 'monday' || item.id === 'bank');
   const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !shown ? 76 : 0);
 
   function goTo(href: string) {
@@ -130,11 +133,6 @@ export function SetupGuide({
     if (href) goTo(href);
   }
 
-  async function submitAsk() {
-    const result = await answerer.answer({ audience, question: ask, stepId: view.current.id });
-    setReply(result.text);
-  }
-
   const pin = (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute';
   const sheet = shown ? (
     <View pointerEvents="box-none" style={{ position: pin, top: 0, right: 0, bottom: 0, left: 0, zIndex: 80 }}>
@@ -158,10 +156,16 @@ export function SetupGuide({
         }}
       >
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 18 + Math.max(insets.bottom, 12) }}>
+          {audience === 'farm' ? (
+            <View style={whoRow}>
+              {portrait ? <Image source={portrait} accessibilityLabel="Caty" style={whoPhoto} /> : null}
+              <Text style={who}>The Main Course is a Utah farm market. Caty and our team set up your page for you.</Text>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={kicker}>setup {view.doneCount} of {view.total}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="close setup helper" onPress={close} hitSlop={8} style={hit}>
-              <Text style={quiet}>close</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close setup helper" onPress={close} hitSlop={8} style={hit}>
+              <Text style={quiet}>Close</Text>
             </Pressable>
           </View>
           <View
@@ -172,44 +176,40 @@ export function SetupGuide({
             <View style={{ width: `${view.total ? (view.doneCount / view.total) * 100 : 0}%`, height: 6, backgroundColor: colors.peri }} />
           </View>
           {view.steps.filter((step) => step.done).map((step) => (
-            <Text key={step.id} style={check} accessibilityLabel={`${step.title}, done`}>✓ {step.title}</Text>
+            <Text key={step.id} style={check} accessibilityLabel={`${cap(step.title)}, done`}>✓ {cap(step.title)}</Text>
           ))}
-          <Text style={title}>{view.complete ? 'you are set' : view.current.title}</Text>
-          <Text style={body}>{view.complete ? 'nice work. text the team if a step feels stuck.' : view.current.tip}</Text>
+          <Text style={title}>{view.complete ? 'You are set' : cap(view.current.title)}</Text>
+          <Text style={body}>{view.complete ? 'Nice work. Text Caty if a step feels stuck.' : cap(view.current.tip)}</Text>
           {view.complete ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="all set" onPress={close} style={action}>
-              <Text style={actionText}>all set</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="All set" onPress={close} style={action}>
+              <Text style={actionText}>All set</Text>
             </Pressable>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={view.current.action} onPress={() => openStep(view.current.id)} style={action}>
-              <Text style={actionText}>{view.current.action}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={cap(view.current.action)} onPress={() => openStep(view.current.id)} style={action}>
+              <Text style={actionText}>{cap(view.current.action)}</Text>
             </Pressable>
           )}
           {view.complete ? null : (
-            <Pressable accessibilityRole="button" accessibilityLabel={following ? 'next' : 'all set'} onPress={goNext} style={nextButton}>
-              <Text style={nextText}>{following ? 'next' : 'all set'}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={following ? 'Next' : 'All set'} onPress={goNext} style={nextButton}>
+              <Text style={nextText}>{following ? 'Next' : 'All set'}</Text>
             </Pressable>
           )}
-          <TextInput
-            value={ask}
-            onChangeText={setAsk}
-            onSubmitEditing={() => { void submitAsk(); }}
-            placeholder="ask a short question"
-            placeholderTextColor={colors.gray}
-            autoCapitalize="none"
-            accessibilityLabel="search setup questions"
-            style={field}
-          />
-          {(ask.trim() ? faqs : faqs.slice(0, 3)).map((item) => (
-            <Text key={item.id} style={faq}>{item.q} {item.a}</Text>
-          ))}
-          {ask.trim() && faqs.length === 0 ? <Text style={faq}>{reply || 'text the team and a person will help.'}</Text> : null}
-          {reply && faqs.length > 0 ? <Text style={faq}>{reply}</Text> : null}
-          <Pressable accessibilityRole="link" accessibilityLabel={`text the team at ${GUIDE_TEXT_US}`} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}>
-            <Text style={link}>text the team {GUIDE_TEXT_US}</Text>
+          {view.current.id === 'bank' ? bankFaqs.map((item) => (
+            <Text key={item.id} style={faq}>{cap(item.q)} {cap(item.a)}</Text>
+          )) : null}
+          {faqs.length ? (
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionsOpen }} onPress={() => setQuestionsOpen((open) => !open)} style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}>
+              <Text style={quiet}>Questions?</Text>
+            </Pressable>
+          ) : null}
+          {questionsOpen ? faqs.filter((item) => view.current.id !== 'bank' || !bankFaqs.some((bank) => bank.id === item.id)).map((item) => (
+            <Text key={item.id} style={faq}>{cap(item.q)} {cap(item.a)}</Text>
+          )) : null}
+          <Pressable accessibilityRole="link" accessibilityLabel={`Text Caty ${GUIDE_TEXT_US}`} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={{ marginTop: 4, minHeight: 44, justifyContent: 'center' }}>
+            <Text style={link}>Text Caty {GUIDE_TEXT_US}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="hide setup helper" onPress={close} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={quiet}>hide for now</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Hide for now" onPress={close} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={quiet}>Hide for now</Text>
           </Pressable>
         </ScrollView>
       </View>
@@ -245,6 +245,15 @@ export function SetupGuide({
   );
 }
 
+function cap(text: string): string {
+  const value = text.trim();
+  if (!value) return value;
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+const whoRow = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, marginBottom: 14 };
+const whoPhoto = { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white };
+const who = { flex: 1, fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy };
 const kicker = { fontFamily: 'Inter' as const, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' as const, color: colors.navy };
 const title = { fontFamily: 'Inter' as const, fontSize: 22, fontWeight: '600' as const, color: colors.navy, marginTop: 12 };
 const body = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 6 };
@@ -256,5 +265,4 @@ const check = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, colo
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
 const faq = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 8 };
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textDecorationLine: 'underline' as const };
-const field = { fontFamily: 'Inter' as const, fontSize: 15, color: colors.navy, borderBottomWidth: 1, borderBottomColor: 'rgba(20,33,61,0.15)', paddingVertical: 8, marginTop: 8 };
 const hit = { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 8 };
