@@ -1,13 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { createPortal } from 'react-dom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
   GUIDE_SMS,
-  GUIDE_TEXT_US,
   GUIDE_FAQS,
+  SETUP_DONE_LINE,
+  SETUP_HELP_LABEL,
   cannedAnswerer,
   guideStorageKey,
   guideView,
@@ -202,8 +203,7 @@ export function SetupGuide({
         <View style={{ paddingHorizontal: 18, paddingTop: 18, backgroundColor: colors.cream }}>
           {audience === 'farm' ? (
             <View style={whoRow}>
-              {portrait ? <Image source={portrait} accessibilityLabel="Caty" style={whoPhoto} /> : null}
-              <Text style={who}>The Main Course is a Utah farm market. Caty and our team set up your page for you.</Text>
+              <Text style={who}>The Main Course is a Utah farm market. Our team set up your page for you.</Text>
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -225,7 +225,7 @@ export function SetupGuide({
             <Text key={step.id} style={check} accessibilityLabel={`${step.title}, done`}>✓ {step.title}</Text>
           ))}
           <Text style={title}>{view.complete ? 'You are set' : view.current.title}</Text>
-          <Text style={body}>{view.complete ? 'Nice work. Text Caty if a step feels stuck.' : view.current.tip}</Text>
+          <Text style={body}>{view.complete ? SETUP_DONE_LINE : view.current.tip}</Text>
           {view.complete ? (
             <Pressable accessibilityRole="button" accessibilityLabel="All set" onPress={close} style={action}>
               <Text style={actionText}>All set</Text>
@@ -248,8 +248,8 @@ export function SetupGuide({
           {questionsOpen ? faqs.map((item) => (
             <Text key={item.id} style={faq}>{item.q} {item.a}</Text>
           )) : null}
-          <Pressable accessibilityRole="link" accessibilityLabel={`Text Caty ${GUIDE_TEXT_US}`} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={{ marginTop: 4, minHeight: 44, justifyContent: 'center' }}>
-            <Text style={link}>Text Caty {GUIDE_TEXT_US}</Text>
+          <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={{ marginTop: 4, minHeight: 44, justifyContent: 'center' }}>
+            <Text style={link}>{SETUP_HELP_LABEL}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Hide for now" onPress={close} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={quiet}>Hide for now</Text>
@@ -288,9 +288,8 @@ export function SetupGuide({
   );
 }
 
-const whoRow = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, marginBottom: 14 };
-const whoPhoto = { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white };
-const who = { flex: 1, fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy };
+const whoRow = { marginBottom: 14 };
+const who = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy };
 const kicker = { fontFamily: 'Inter' as const, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' as const, color: colors.navy };
 const title = { fontFamily: 'Inter' as const, fontSize: 22, fontWeight: '600' as const, color: colors.navy, marginTop: 12 };
 const body = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 6 };

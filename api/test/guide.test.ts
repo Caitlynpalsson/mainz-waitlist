@@ -21,7 +21,9 @@ import {
   readGuideState,
   repGuideFacts,
   FARM_FIELD_STOCK,
-  PAGE_CATY_LINE,
+  SETUP_DONE_LINE,
+  SETUP_HELP_LABEL,
+  SETUP_PAGE_SUBTITLE,
   SETUP_PAY_SECURE,
   SETUP_PAY_TITLE,
   SHOPPER_PREVIEW_HEADING,
@@ -101,15 +103,25 @@ test('the farm setup defaults to the tile page and the old sheet stays optional'
   assert.equal(setupLook('sheet'), 'sheet');
   assert.equal(setupLook('card'), 'sheet');
   const note = letterNote('Sample Lane');
-  assert.equal(note, "Hi Sample Lane, I'm Caty. The Main Course is a Utah farm market. We built this page for you, and it's yours.");
-  assert.equal(letterNote('  ').includes("I'm Caty"), true);
-  assert.equal(PAGE_CATY_LINE, "Hi, I'm Caty. The Main Course is a Utah farm market, and we built this page for you. It's yours.");
+  assert.equal(note, 'Hi Sample Lane. The Main Course is a Utah farm market. We built this page for you, and it\'s yours.');
+  assert.equal(letterNote('  ').includes('The Main Course'), true);
+  assert.equal(SETUP_PAGE_SUBTITLE, 'Set up your farm page');
+  assert.equal(SETUP_DONE_LINE, 'Nice work. Text support if a step feels stuck.');
+  assert.equal(SETUP_HELP_LABEL, 'Need help? Text support 972-510-3326');
   assert.equal(SHOPPER_PREVIEW_HEADING, "Here's how your page looks to shoppers");
   assert.deepEqual([...OFFICIAL_TRUST], ['Secured by Stripe', 'Utah owned', 'Cancel anytime']);
-  const blob = `${note} ${PAGE_CATY_LINE} ${SHOPPER_PREVIEW_HEADING} ${OFFICIAL_TRUST.join(' ')}`;
-  assert.equal(blob.includes('\u2014'), false);
-  assert.equal(/goes live/i.test(blob), false);
-  assert.equal(/\b\d{3}-\d{3}-\d{4}\b/.test(blob), false);
+  const farmCopy = [
+    note,
+    SETUP_PAGE_SUBTITLE,
+    SETUP_DONE_LINE,
+    SETUP_HELP_LABEL,
+    SHOPPER_PREVIEW_HEADING,
+    ...FARM_STEPS.map((step) => `${step.title} ${step.tip} ${step.action}`),
+    ...GUIDE_FAQS.filter((item) => item.audiences.includes('farm')).map((item) => `${item.q} ${item.a}`),
+  ].join(' ');
+  assert.equal(/caty/i.test(farmCopy), false);
+  assert.equal(farmCopy.includes('\u2014'), false);
+  assert.equal(/goes live/i.test(farmCopy), false);
 });
 
 test('next on the tile page stays on the tiles and a missing portrait uses the field', () => {

@@ -16,7 +16,8 @@ export function setupLook(value: unknown): SetupLook {
   return 'page';
 }
 
-export const PAGE_CATY_LINE = "Hi, I'm Caty. The Main Course is a Utah farm market, and we built this page for you. It's yours.";
+export const SETUP_PAGE_SUBTITLE = 'Set up your farm page';
+export const SETUP_DONE_LINE = 'Nice work. Text support if a step feels stuck.';
 
 export const SHOPPER_PREVIEW_HEADING = "Here's how your page looks to shoppers";
 
@@ -42,7 +43,7 @@ export function pageGuideNext(stepIds: string[], stepId: string, done: string[])
 
 export function letterNote(farmName: string): string {
   const name = String(farmName || '').replace(/\s+/g, ' ').trim() || 'there';
-  return `Hi ${name}, I'm Caty. The Main Course is a Utah farm market. We built this page for you, and it's yours.`;
+  return `Hi ${name}. The Main Course is a Utah farm market. We built this page for you, and it's yours.`;
 }
 
 export const OFFICIAL_TRUST = ['Secured by Stripe', 'Utah owned', 'Cancel anytime'] as const;
@@ -216,6 +217,7 @@ export const GUIDE_FAQS: GuideFaq[] = [
 
 export const GUIDE_TEXT_US = '972-510-3326';
 export const GUIDE_SMS = 'sms:+19725103326';
+export const SETUP_HELP_LABEL = `Need help? Text support ${GUIDE_TEXT_US}`;
 export const GUIDE_FALLBACK = `i don't have that one yet. text the team at ${GUIDE_TEXT_US} and a person will help.`;
 
 export function searchFaqs(audience: GuideAudience, query: string): GuideFaq[] {
