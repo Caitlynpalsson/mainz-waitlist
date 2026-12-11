@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -13,7 +12,7 @@ import {
   type GuideViewStep,
 } from '../../../api/src/guide';
 import { Logo } from './logo';
-import { SetupButton, focusRing, setupCaption } from './setupTask';
+import { SetupButton, keyboardFocus, setupCaption, useKeyboardFocusRing } from './setupTask';
 import { colors, useLayout } from '../theme';
 
 export type SetupLookModel = {
@@ -178,13 +177,14 @@ export function OfficialLook(props: LookHandlers) {
 }
 
 export function PageLook(props: LookHandlers) {
+  const insets = useSafeAreaInsets();
   const { view } = props;
   const following = nextStep(view);
   const done = view.steps.filter((step) => step.done);
   const current = view.complete ? null : view.current;
   const progress = view.total ? ((view.complete ? view.total : Math.min(view.total, view.doneCount + 1)) / view.total) * 100 : 0;
   return (
-    <View style={{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.white, paddingBottom: 12 }}>
+    <View style={{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.white, paddingBottom: 32 + Math.max(insets.bottom, 34) }}>
       <View style={pageBar}>
         <Logo size={16} onPress={false} />
         <CloseSetup onPress={props.onClose} />
@@ -202,10 +202,11 @@ export function PageLook(props: LookHandlers) {
       </View>
       <View style={{ marginTop: 32, gap: 8 }}>
         {done.map((step) => (
-          <Pressable
+            <Pressable
             key={step.id}
             accessibilityRole="button"
             accessibilityLabel={`${step.title}, done`}
+            {...keyboardFocus}
             onPress={() => props.onOpenStep(step.id)}
             style={tileCompact}
           >
@@ -234,21 +235,22 @@ export function PageLook(props: LookHandlers) {
 }
 
 function GuideExtras({ faqs, questionsOpen, onToggleQuestions, onClose, tone }: LookHandlers & { tone: 'letter' | 'official' | 'page' }) {
+  useKeyboardFocusRing();
   const answer = tone === 'letter' ? letterAnswer : faq;
   return (
     <View style={{ marginTop: tone === 'page' ? 28 : 8 }}>
       {faqs.length ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionsOpen }} onPress={onToggleQuestions} style={hit}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionsOpen }} {...keyboardFocus} onPress={onToggleQuestions} style={hit}>
           <Text style={[quiet, tone === 'page' ? { color: setupCaption } : tone === 'letter' ? { color: muted } : null]}>Questions?</Text>
         </Pressable>
       ) : null}
       {questionsOpen ? faqs.map((item) => (
         <Text key={item.id} style={answer}>{item.q} {item.a}</Text>
       )) : null}
-      <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={hit}>
+      <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} {...keyboardFocus} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={hit}>
         <Text style={tone === 'letter' ? letterLink : link}>{SETUP_HELP_LABEL}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Hide for now" onPress={onClose} style={hit}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hide for now" {...keyboardFocus} onPress={onClose} style={hit}>
         <Text style={[quiet, tone === 'page' ? { color: setupCaption } : tone === 'letter' ? { color: muted } : null]}>Hide for now</Text>
       </Pressable>
     </View>
@@ -256,16 +258,15 @@ function GuideExtras({ faqs, questionsOpen, onToggleQuestions, onClose, tone }: 
 }
 
 function CloseSetup({ onPress }: { onPress: () => void }) {
-  const [focused, setFocused] = useState(false);
+  useKeyboardFocusRing();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Close"
       onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      {...keyboardFocus}
       hitSlop={8}
-      style={[hit, focusRing(focused)]}
+      style={hit}
     >
       <Text style={[quiet, { color: setupCaption }]}>Close</Text>
     </Pressable>

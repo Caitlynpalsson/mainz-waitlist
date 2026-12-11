@@ -14,7 +14,7 @@ import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
 import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, SHOPPER_PREVIEW_HEADING, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
-import { PhotoTask, SetupTaskFrame } from '../../../src/components/setupTask';
+import { PhotoTask, SetupTaskFrame, keyboardFocus, useKeyboardFocusRing } from '../../../src/components/setupTask';
 import { prepareFarmerPhoto } from '../../../src/lib/uploadPhoto';
 import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
@@ -206,6 +206,10 @@ export default function ListingApproval() {
 
   function addPicked() {
     if (!picked || !data) return;
+    if (data.products.some((product) => product.name.trim().toLowerCase() === picked.name.trim().toLowerCase())) {
+      setFormError('That food is already on your page.');
+      return;
+    }
     const cents = Math.round(Number(draftPrice) * 100);
     if (!Number.isFinite(cents) || cents < 50) {
       setFormError('Add a price of at least $0.50.');
@@ -467,7 +471,7 @@ export default function ListingApproval() {
             <LabeledField label="Farm name" value={farmName} onChange={setFarmName} onBlur={() => save(data.products)} autoCapitalize="words" autoComplete="organization" inputMode="text" error={profileTried && !farmName.trim() ? 'Add a farm name.' : ''} />
             <LabeledField label="Your name" value={farmerNames} onChange={setFarmerNames} onBlur={() => save(data.products)} autoCapitalize="words" autoComplete="name" inputMode="text" />
             <LabeledField label="Town" value={displayTown(town)} onChange={setTown} onBlur={() => save(data.products)} autoCapitalize="words" autoComplete="postal-address-locality" inputMode="text" error={profileTried && !town.trim() ? 'Add a town.' : ''} />
-            <LabeledField label="About your farm" value={displaySentences(story)} onChange={setStory} onBlur={() => save(data.products)} autoCapitalize="sentences" inputMode="text" />
+            <LabeledField label="About your farm" value={displaySentences(story)} onChange={setStory} onBlur={() => save(data.products)} autoCapitalize="sentences" inputMode="text" multiline />
             {formError ? <Text style={fieldError}>{formError}</Text> : null}
           </SetupTaskFrame>
         ) : null}
@@ -498,7 +502,7 @@ export default function ListingApproval() {
             {data.products.length ? null : <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: '#3E4654', marginTop: 16 }}>Nothing listed yet. Pick a common food, or search.</Text>}
             {query.trim() ? null : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-                {['Eggs', 'Peaches', 'Honey', 'Tomatoes', 'Milk', 'Beef'].map((name) => (
+                {['Eggs', 'Peaches', 'Honey', 'Tomatoes', 'Milk', 'Beef'].filter((name) => !data.products.some((product) => product.name.trim().toLowerCase() === name.toLowerCase())).map((name) => (
                   <Pressable key={name} accessibilityRole="button" accessibilityLabel={name} onPress={() => setQuery(name.toLowerCase())} style={{ minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', paddingHorizontal: 12, justifyContent: 'center' }}>
                     <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: colors.navy }}>{name}</Text>
                   </Pressable>
@@ -506,7 +510,7 @@ export default function ListingApproval() {
               </View>
             )}
             <LabeledField label="Search foods" value={query} onChange={setQuery} autoCapitalize="none" inputMode="search" />
-            {query.trim() ? [...foods].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8).map((food) => (
+            {query.trim() ? [...foods].filter((food) => !data.products.some((product) => product.name.trim().toLowerCase() === food.name.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8).map((food) => (
               <Pressable key={food.id} accessibilityRole="button" accessibilityLabel={food.name} onPress={() => { setPicked(food); setDraftPrice(''); }} style={{ paddingVertical: 10, minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: picked?.id === food.id ? colors.navy : '#3E4654', fontWeight: picked?.id === food.id ? '600' : '400' }}>{food.name.charAt(0).toUpperCase() + food.name.slice(1)}</Text>
               </Pressable>
@@ -883,6 +887,7 @@ function LabeledField({
   autoComplete,
   inputMode,
   keyboardType,
+  multiline = false,
 }: {
   label: string;
   value: string;
@@ -893,25 +898,29 @@ function LabeledField({
   autoComplete?: 'organization' | 'name' | 'postal-address-locality' | 'off';
   inputMode?: 'text' | 'search' | 'decimal' | 'email';
   keyboardType?: 'default' | 'decimal-pad' | 'email-address';
+  multiline?: boolean;
 }) {
-  const [focused, setFocused] = useState(false);
+  const [lines, setLines] = useState(72);
+  useKeyboardFocusRing();
   return (
     <View style={{ width: '100%', marginTop: 16 }}>
       <Text style={fieldLabel}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
-        onBlur={() => { setFocused(false); onBlur?.(); }}
-        onFocus={() => setFocused(true)}
+        onBlur={onBlur}
+        onContentSizeChange={multiline ? (event) => setLines(Math.max(72, Math.ceil(event.nativeEvent.contentSize.height))) : undefined}
         placeholder={label}
         placeholderTextColor="#3E4654"
         autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}
         inputMode={inputMode}
         keyboardType={keyboardType}
+        multiline={multiline}
         autoCorrect={false}
         accessibilityLabel={label}
-        style={[labeledInput, focused ? { borderBottomColor: colors.navy, borderBottomWidth: 2 } : null]}
+        {...keyboardFocus}
+        style={[labeledInput, multiline ? { minHeight: 72, height: lines, textAlignVertical: 'top', paddingTop: 8 } : null]}
       />
       {error ? <Text style={fieldError}>{error}</Text> : null}
     </View>

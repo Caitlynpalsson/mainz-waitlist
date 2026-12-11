@@ -1,21 +1,32 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { createPortal } from 'react-dom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from './logo';
 import { FoodImage, Grid } from './ui';
 import { colors } from '../theme';
+import { dollars } from '../lib/money';
+import { listingPhotoIsStock } from '../../../api/src/listing';
+import { PHOTO_TASK_LINE, PHOTO_TASK_TITLE } from '../../../api/src/guide';
 
 /** Dark enough for 4.5:1 on white. The site gray #8A8F9C is about 3.2:1. */
 export const setupCaption = '#3E4654';
 
-export function focusRing(on: boolean) {
-  if (!on || Platform.OS !== 'web') return null;
-  return { outlineWidth: 2, outlineStyle: 'solid' as const, outlineColor: colors.navy, outlineOffset: 2 };
+/** Keyboard focus only. A tap focuses the control but should not draw the ring. */
+export function useKeyboardFocusRing() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
+    if (document.getElementById('setup-focus-visible')) return undefined;
+    const style = document.createElement('style');
+    style.id = 'setup-focus-visible';
+    style.textContent = '[data-setup-focus="1"]:focus{outline:none}[data-setup-focus="1"]:focus-visible{outline:2px solid #14213D;outline-offset:2px}';
+    document.head.appendChild(style);
+    return undefined;
+  }, []);
 }
-import { dollars } from '../lib/money';
-import { listingPhotoIsStock } from '../../../api/src/listing';
-import { PHOTO_TASK_LINE, PHOTO_TASK_TITLE } from '../../../api/src/guide';
+
+/** Spread onto a pressable or field. The ring is :focus-visible only. */
+export const keyboardFocus = { dataSet: { setupFocus: '1' } } as { accessibilityRole?: 'button' };
 
 export function SetupButton({
   label,
@@ -30,16 +41,15 @@ export function SetupButton({
   disabled?: boolean;
   style?: object | null;
 }) {
-  const [focused, setFocused] = useState(false);
+  useKeyboardFocusRing();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[tone === 'primary' ? doneBtn : secondaryBtn, style, focusRing(focused), disabled ? { opacity: 0.45 } : null]}
+      {...keyboardFocus}
+      style={[tone === 'primary' ? doneBtn : secondaryBtn, style, disabled ? { opacity: 0.45 } : null]}
     >
       <Text style={tone === 'primary' ? doneText : secondaryText}>{label}</Text>
     </Pressable>
@@ -73,7 +83,7 @@ export function SetupTaskFrame({
   ) : null;
   const hosted = pinned && Platform.OS === 'web' && typeof document !== 'undefined' ? createPortal(pinned, document.body) : pinned;
   return (
-    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white, paddingBottom: pinDone ? 96 : 0 }}>
+    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white, paddingBottom: pinDone ? 24 + 48 + Math.max(insets.bottom, 12) + 16 : 0 }}>
       <View style={bar}>
         <Logo size={16} onPress={false} />
         <BackToSetup onPress={onBack} />
@@ -115,6 +125,7 @@ export function PhotoTask({
       subtitle={PHOTO_TASK_LINE}
       onBack={onBack}
       onDone={onDone}
+      pinDone
     >
       {note ? <Text style={noteStyle}>{note}</Text> : null}
       <View style={{ marginTop: 22 }}>
@@ -131,6 +142,7 @@ export function PhotoTask({
                 key={key}
                 accessibilityRole="button"
                 accessibilityLabel={`Change photo for ${name}`}
+                {...keyboardFocus}
                 onPress={() => onPick(product)}
                 style={{ width: cell }}
               >
@@ -156,15 +168,14 @@ export function PhotoTask({
 }
 
 function BackToSetup({ onPress }: { onPress: () => void }) {
-  const [focused, setFocused] = useState(false);
+  useKeyboardFocusRing();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Back to setup"
       onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[backBtn, focusRing(focused)]}
+      {...keyboardFocus}
+      style={backBtn}
     >
       <Text style={backText}>{'< Back to setup'}</Text>
     </Pressable>
