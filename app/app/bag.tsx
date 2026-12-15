@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Shell } from '../src/components/chrome';
-import { InfoStep, WhereStep, asPickupOptions } from '../src/components/whereStep';
+import { WhereStep, asPickupOptions } from '../src/components/whereStep';
 import { Cap, FoodImage, Hair, Pill, PrimaryButton, Qty, Wrap } from '../src/components/ui';
 import { IconChevron, IconPin } from '../src/components/icons';
 import { api } from '../src/lib/api';
@@ -11,9 +11,6 @@ import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
 import { digitsZip, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
 import { withoutRepeatedSentences } from '../../api/src/handoff';
 import { formatFulfillment } from '../../api/src/schedule';
-import { isNativeShell, shopOrigin } from '../../api/src/nativeLinks';
-import { openUrl } from '../src/lib/nativeShell';
-import { TurnstileField } from '../src/components/SiteExtras';
 import { useStore, type CartLine, type FarmChoice } from '../src/lib/store';
 import type { Quote } from '../src/lib/types';
 import { colors, useLayout } from '../src/theme';
@@ -23,13 +20,7 @@ export default function Bag() {
   const { desktop } = useLayout();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [placing, setPlacing] = useState(false);
-  const [turnstile, setTurnstile] = useState('');
-  const [formError, setFormError] = useState('');
-  const [showFieldErrors, setShowFieldErrors] = useState(false);
-  const nameRef = useRef<FieldFocus | null>(null);
-  const emailRef = useRef<FieldFocus | null>(null);
-  const [step, setStep] = useState<'where' | 'info' | 'review'>('where');
+  const [step, setStep] = useState<'where' | 'review'>('where');
   const [choseDelivery, setChoseDelivery] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(true);
   const appliedPickupDefault = useRef(false);
@@ -135,81 +126,29 @@ export default function Bag() {
       .catch(() => setCheckoutOpen(true));
   }, []);
   const placeInDock = checkoutOpen && !desktop && things > 0 && (!hasOwnPickup || step === 'review');
-  const nameMissing = store.customerName.trim().length < 2;
-  const emailMissing = !store.customerEmail.includes('@');
-  const nameError = showFieldErrors && nameMissing ? 'add your name' : '';
-  const emailError = showFieldErrors && emailMissing ? 'add an email' : '';
-  const fieldMessage = !showFieldErrors ? '' : nameMissing && emailMissing
-    ? 'add your name and an email so the farm can reach you'
-    : nameMissing
-      ? 'add your name'
-      : emailMissing
-        ? 'add an email so the farm can reach you'
-        : '';
 
-  async function place() {
-    setFormError('');
-    if (nameMissing || emailMissing) {
-      setShowFieldErrors(true);
-      const fieldId = nameMissing ? 'bag-name' : 'bag-email';
-      revealField(fieldId, nameMissing ? nameRef.current : emailRef.current, placeInDock);
-      return;
-    }
-    setShowFieldErrors(false);
-    setPlacing(true);
-    try {
-      const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://themaincoursemarket.com';
-      const origin = shopOrigin(webOrigin);
-      const saved = await api<{ clientSecret?: string; checkoutUrl?: string; order: { publicId: string } }>('/api/checkout', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...payload(store),
-          customer: { name: store.customerName, email: store.customerEmail, phone: store.customerPhone },
-          address: { line1: store.address1, cityZip: store.cityZip },
-          returnOrigin: origin,
-          turnstile,
-        }),
-      });
-      const pack = {
-        orderId: saved.order.publicId,
-        clientSecret: saved.clientSecret || '',
-        checkoutUrl: saved.checkoutUrl || '',
-        totalCents: shown.totalCents,
-        merchandiseCents: shown.merchandiseCents,
-        deliveryFeeCents: shown.deliveryFeeCents,
-        platformFeeCents: shown.platformFeeCents,
-        summary: groups.map((group) => {
-          const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
-          const when = scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quoted?.cutoff, quote?.route);
-          const note = [withoutRepeatedSentences(quoted?.instructions || ''), quoted?.cooler].filter(Boolean).join(' ');
-          return {
-            line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
-            name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
-            farm: group.farmName.toLowerCase(),
-            when,
-            note,
-          };
-        }),
-      };
-      try { sessionStorage.setItem('mainz.checkout', JSON.stringify(pack)); } catch { /* checkout can still use the redirect */ }
-      if (pack.clientSecret && Platform.OS === 'web') {
-        router.push('/checkout');
-        return;
-      }
-      if (!pack.checkoutUrl) {
-        setFormError('stripe did not open the test checkout.');
-        return;
-      }
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && !isNativeShell()) {
-        window.location.assign(pack.checkoutUrl);
-        return;
-      }
-      await openUrl(pack.checkoutUrl);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'could not place that.');
-    } finally {
-      setPlacing(false);
-    }
+  function place() {
+    const pack = {
+      cart: payload(store),
+      totalCents: shown.totalCents,
+      merchandiseCents: shown.merchandiseCents,
+      deliveryFeeCents: shown.deliveryFeeCents,
+      platformFeeCents: shown.platformFeeCents,
+      summary: groups.map((group) => {
+        const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
+        const when = scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quoted?.cutoff, quote?.route);
+        const note = [withoutRepeatedSentences(quoted?.instructions || ''), quoted?.cooler].filter(Boolean).join(' ');
+        return {
+          line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
+          name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
+          farm: group.farmName.toLowerCase(),
+          when,
+          note,
+        };
+      }),
+    };
+    try { sessionStorage.setItem('mainz.checkout', JSON.stringify(pack)); } catch { /* the payment page can send them back */ }
+    router.push('/checkout');
   }
 
   const ownOptions = asPickupOptions(quote?.groups.find((group) => (group.pickupOptions || []).length)?.pickupOptions || []);
@@ -237,18 +176,7 @@ export default function Bag() {
               store.setFulfillment(ownFarm.farmId, 'pickup');
               store.setWindow(ownFarm.farmId, label);
             }}
-            onContinue={() => setStep('info')}
-          />
-        ) : step === 'info' ? (
-          <InfoStep
-            name={store.customerName}
-            email={store.customerEmail}
-            phone={store.customerPhone}
-            onName={(value) => store.setCustomer(value, store.customerEmail, store.customerPhone)}
-            onEmail={(value) => store.setCustomer(store.customerName, value, store.customerPhone)}
-            onPhone={(value) => store.setCustomer(store.customerName, store.customerEmail, value)}
-            onReview={() => setStep('review')}
-            onBack={() => setStep('where')}
+            onContinue={() => setStep('review')}
           />
         ) : (
           <View>
@@ -256,20 +184,18 @@ export default function Bag() {
               {ownFarm.farmName.toLowerCase()} · {bagWhen(delivering ? 'delivery' : ownFarm.choice.fulfillment, ownFarm.choice.windowLabel, quote?.route)}
             </Text>
             <Money money={shown} delivering={delivering} />
-            {fieldMessage || formError ? <Text style={formErr} accessibilityLiveRegion="polite">{fieldMessage || formError}</Text> : null}
             {quoteError ? <Text style={errText}>{quoteError}</Text> : null}
-            {checkoutOpen ? <TurnstileField onToken={setTurnstile} /> : null}
             {checkoutOpen ? (placeInDock ? null : (
               <View style={{ marginTop: 18 }}>
                 <PrimaryButton
-                  label={placing ? 'placing…' : `continue to payment · ${dollars(shown.totalCents)}`}
-                  disabled={!things || placing}
+                  label={`continue to payment · ${dollars(shown.totalCents)}`}
+                  disabled={!things}
                   onPress={place}
                 />
               </View>
             )) : <Text style={[note, { marginTop: 18 }]}>checkout opens soon 🌱 add what you love and we'll let you know.</Text>}
             {checkoutOpen ? <Text style={[note, { marginTop: 12 }]}>stripe test checkout. the card is charged in test mode only.</Text> : null}
-            <Pressable onPress={() => setStep('info')} style={{ marginTop: 8, alignItems: 'center' }}>
+            <Pressable onPress={() => setStep('where')} style={{ marginTop: 8, alignItems: 'center' }}>
               <Text style={link}>back</Text>
             </Pressable>
           </View>
@@ -315,16 +241,12 @@ export default function Bag() {
             </View>
           ) : null}
           <Money money={shown} delivering={delivering} />
-          <Field fieldId="bag-name" inputRef={nameRef} label="your name" value={store.customerName} error={nameError} autoComplete="name" onChange={(value) => store.setCustomer(value, store.customerEmail, store.customerPhone)} />
-          <Field fieldId="bag-email" inputRef={emailRef} label="email" value={store.customerEmail} error={emailError} keyboardType="email-address" autoComplete="email" onChange={(value) => store.setCustomer(store.customerName, value, store.customerPhone)} />
-          <Field label="phone" value={store.customerPhone} keyboardType="phone-pad" autoComplete="tel" onChange={(value) => store.setCustomer(store.customerName, store.customerEmail, value)} />
-          {fieldMessage || formError ? <Text style={formErr} accessibilityLiveRegion="polite">{fieldMessage || formError}</Text> : null}
           {quoteError ? <Text style={errText}>{quoteError}</Text> : null}
           {checkoutOpen ? (placeInDock ? null : (
             <View style={{ marginTop: 18 }}>
               <PrimaryButton
-                label={placing ? 'placing…' : `continue to payment · ${dollars(shown.totalCents)}`}
-                disabled={!things || placing}
+                label={`continue to payment · ${dollars(shown.totalCents)}`}
+                disabled={!things}
                 onPress={place}
               />
             </View>
@@ -345,14 +267,11 @@ export default function Bag() {
       top={desktop ? 'none' : 'bar'}
       title="your bag"
       dock={placeInDock ? (
-        <View>
-          {fieldMessage ? <Text style={dockHint} accessibilityLiveRegion="polite">{fieldMessage}</Text> : null}
-          <PrimaryButton
-            label={placing ? 'placing…' : `continue to payment · ${dollars(shown.totalCents)}`}
-            disabled={!things || placing}
-            onPress={place}
-          />
-        </View>
+        <PrimaryButton
+          label={`continue to payment · ${dollars(shown.totalCents)}`}
+          disabled={!things}
+          onPress={place}
+        />
       ) : null}
     >
       <Wrap style={{ paddingTop: desktop ? 56 : 8 }}>
@@ -529,49 +448,6 @@ function Fee({ label, value, strong = false }: { label: string; value: string; s
   );
 }
 
-type FieldFocus = { focus: (opts?: { preventScroll?: boolean }) => void };
-
-function Field({ label, value, onChange, keyboardType, autoComplete, error, inputRef, fieldId }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  keyboardType?: 'default' | 'phone-pad' | 'email-address';
-  autoComplete?: 'name' | 'email' | 'tel';
-  error?: string;
-  inputRef?: { current: FieldFocus | null };
-  fieldId?: string;
-}) {
-  const setInput = useCallback((node: FieldFocus | null) => {
-    if (inputRef) inputRef.current = node;
-  }, [inputRef]);
-  return (
-    <View nativeID={fieldId} collapsable={false}>
-      <TextInput
-        ref={setInput}
-        value={value}
-        onChangeText={onChange}
-        placeholder={label}
-        placeholderTextColor={colors.gray}
-        autoCapitalize="none"
-        autoComplete={autoComplete}
-        keyboardType={keyboardType}
-        accessibilityLabel={error ? `${label}. ${error}` : label}
-        {...(error ? { accessibilityInvalid: true } : {})}
-        style={{
-          fontFamily: 'Inter',
-          fontSize: 14,
-          color: colors.navy,
-          borderBottomWidth: error ? 2 : 1,
-          borderBottomColor: error ? fieldErrorColor : colors.hair,
-          paddingVertical: 8,
-          marginTop: 8,
-        }}
-      />
-      {error ? <Text style={fieldErr}>{error}</Text> : null}
-    </View>
-  );
-}
-
 const card = { width: '100%' as const, backgroundColor: colors.cream, borderRadius: 28, padding: 28 };
 const note = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: '#4A5568', textAlign: 'left' as const, marginTop: 8 };
 const leftNote = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: '#4A5568', textAlign: 'left' as const, marginTop: 8 };
@@ -579,130 +455,4 @@ const address = { flexDirection: 'row' as const, alignItems: 'center' as const, 
 const addr1 = { fontFamily: 'Inter' as const, fontSize: 14, fontWeight: '500' as const, color: colors.navy, padding: 0 };
 const addr2 = { fontFamily: 'Inter' as const, fontSize: 12, color: colors.gray, padding: 0, marginTop: 2 };
 const errText = { fontFamily: 'Inter' as const, color: colors.gray, fontSize: 13, marginTop: 10, textAlign: 'center' as const };
-const fieldErrorColor = '#9B1C1C';
-const formErr = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, marginTop: 10, textAlign: 'center' as const };
-const fieldErr = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, marginTop: 4 };
-const dockHint = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginBottom: 8 };
 const link = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
-
-let scrollFrame = 0;
-let viewportWatch: (() => void) | null = null;
-
-function revealField(fieldId: string, input: FieldFocus | null, phoneDock: boolean) {
-  focusField(input);
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-  const go = () => {
-    const el = document.getElementById(fieldId);
-    if (el) scrollFieldIntoView(el, phoneDock);
-  };
-  requestAnimationFrame(() => requestAnimationFrame(go));
-  const vv = window.visualViewport;
-  if (!vv) return;
-  if (viewportWatch) vv.removeEventListener('resize', viewportWatch);
-  viewportWatch = () => go();
-  vv.addEventListener('resize', viewportWatch);
-  window.setTimeout(() => {
-    if (!viewportWatch) return;
-    vv.removeEventListener('resize', viewportWatch);
-    viewportWatch = null;
-  }, 1000);
-}
-
-function focusField(input: FieldFocus | null) {
-  if (!input?.focus) return;
-  try {
-    input.focus({ preventScroll: true });
-  } catch {
-    input.focus();
-  }
-}
-
-function scrollFieldIntoView(el: HTMLElement, phoneDock: boolean) {
-  const marginBottom = coveredBottom(phoneDock);
-  el.style.scrollMarginTop = '16px';
-  el.style.scrollMarginBottom = `${marginBottom}px`;
-  const before = el.getBoundingClientRect().top;
-  try {
-    el.scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
-  } catch { /* older browsers fall through to the manual scroll */ }
-  window.setTimeout(() => {
-    const moved = Math.abs(el.getBoundingClientRect().top - before) > 2;
-    if (!moved && fieldHidden(el, phoneDock)) scrollFieldManually(el, phoneDock);
-  }, 80);
-}
-
-function scrollFieldManually(el: HTMLElement, phoneDock: boolean) {
-  const scroller = scrollableAncestor(el);
-  const marginTop = 16;
-  const marginBottom = coveredBottom(phoneDock);
-  if (!scroller) {
-    const top = window.scrollY + el.getBoundingClientRect().top - (phoneDock ? 120 : 80);
-    smoothScroll(document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null, Math.max(0, top));
-    return;
-  }
-  const box = scroller.getBoundingClientRect();
-  const rect = el.getBoundingClientRect();
-  const limitTop = box.top + marginTop;
-  const limitBottom = Math.min(box.bottom, visibleBottom()) - marginBottom;
-  let delta = 0;
-  if (rect.bottom > limitBottom) delta = rect.bottom - limitBottom;
-  if (rect.top - delta < limitTop) delta = rect.top - limitTop;
-  if (Math.abs(delta) < 2) return;
-  smoothScroll(scroller, scroller.scrollTop + delta);
-}
-
-function fieldHidden(el: HTMLElement, phoneDock: boolean): boolean {
-  const rect = el.getBoundingClientRect();
-  const limitTop = 16;
-  const limitBottom = visibleBottom() - coveredBottom(phoneDock);
-  return rect.top < limitTop || rect.bottom > limitBottom;
-}
-
-function coveredBottom(phoneDock: boolean): number {
-  const keyboard = Math.max(0, window.innerHeight - visibleBottom());
-  if (keyboard > 80) return 16;
-  return phoneDock ? 220 : 32;
-}
-
-function visibleBottom(): number {
-  const vv = window.visualViewport;
-  return vv ? vv.offsetTop + vv.height : window.innerHeight;
-}
-
-function scrollableAncestor(el: HTMLElement): HTMLElement | null {
-  let node = el.parentElement;
-  while (node) {
-    const style = window.getComputedStyle(node);
-    const overflow = `${style.overflowY} ${style.overflow}`;
-    if (/(auto|scroll)/.test(overflow) && node.scrollHeight > node.clientHeight + 1) return node;
-    node = node.parentElement;
-  }
-  return null;
-}
-
-function prefersReduced(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function smoothScroll(scroller: HTMLElement | null, top: number) {
-  if (!scroller) return;
-  if (scrollFrame) cancelAnimationFrame(scrollFrame);
-  const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-  const target = Math.max(0, Math.min(top, max));
-  if (prefersReduced()) {
-    scroller.scrollTop = target;
-    return;
-  }
-  const start = scroller.scrollTop;
-  const change = target - start;
-  if (Math.abs(change) < 2) return;
-  const duration = 320;
-  const t0 = performance.now();
-  const step = (now: number) => {
-    const t = Math.min(1, (now - t0) / duration);
-    const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-    scroller.scrollTop = start + change * eased;
-    if (t < 1) scrollFrame = requestAnimationFrame(step);
-  };
-  scrollFrame = requestAnimationFrame(step);
-}
