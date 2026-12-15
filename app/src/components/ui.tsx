@@ -243,11 +243,8 @@ export function SeasonCard({ product, width, saved, onSave, textInset = 0 }: { p
       </View>
       {product.farmIsDemo ? <View style={{ marginTop: 12, paddingHorizontal: textInset, alignItems: 'flex-start' }}><SamplePill /></View> : null}
       <Text style={[nameStyle, { marginTop: product.farmIsDemo ? 8 : 14, paddingHorizontal: textInset }]}>{product.headline}</Text>
-      <Text style={[noteStyle, { paddingHorizontal: textInset }]}>
-        {product.farmName.toLowerCase()}
-        {' · '}
-        <Text style={{ color: colors.navy, fontWeight: '600' }}>{dollars(product.priceCents, 'auto')} / {product.unit}</Text>
-      </Text>
+      <Text style={[noteStyle, { paddingHorizontal: textInset }]}>{product.farmName.toLowerCase()}</Text>
+      <Text style={[noteStyle, { paddingHorizontal: textInset, color: colors.navy, fontWeight: '600' }]} numberOfLines={1}>{dollars(product.priceCents, 'auto')} / {product.unit}</Text>
     </Pressable>
   );
 }

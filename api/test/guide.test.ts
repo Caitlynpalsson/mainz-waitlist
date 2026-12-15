@@ -117,8 +117,8 @@ test('the farm setup defaults to the tile page and the old sheet stays optional'
   assert.equal(letterNote('  ').includes('The Main Course'), true);
   assert.equal(SETUP_PAGE_SUBTITLE, 'Set up your farm page');
   assert.equal(SETUP_DONE_LINE, 'Nice work. Text support if a step feels stuck.');
-  assert.equal(SETUP_HELP_LABEL, 'Need help? Text support 972-510-3326');
-  assert.equal(SHOPPER_PREVIEW_HEADING, "Here's how your page looks to shoppers");
+  assert.equal(SETUP_HELP_LABEL, 'need help? text support 972-510-3326');
+  assert.equal(SHOPPER_PREVIEW_HEADING, "here's how your page looks to shoppers");
   assert.deepEqual([...OFFICIAL_TRUST], ['Secured by Stripe', 'Utah owned', 'Cancel anytime']);
   const farmCopy = [
     note,

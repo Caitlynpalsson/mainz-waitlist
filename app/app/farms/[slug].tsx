@@ -103,6 +103,9 @@ export default function FarmPage() {
                 <FarmAvatar photo={farm.profilePhoto} name={farm.name} size={desktop ? 96 : 72} />
                 <Cap muted>{`${farm.city}, ${farm.state}`.toLowerCase()}{farm.sinceYear ? ` · since ${farm.sinceYear}` : ''}</Cap>
                 <Text style={title}>{farm.name.toLowerCase()}</Text>
+                <View style={{ marginTop: 12 }}>
+                  <Pill label={followed ? 'following' : 'follow'} on onPress={() => toggleFollow(farm.slug)} />
+                </View>
                 {farm.isDemo ? <View style={{ marginTop: 12 }}><Pill small cream label="sample farm" /></View> : null}
                 <Text style={bio}>{farm.bio}</Text>
                 <View style={{ marginTop: 20 }}>
@@ -115,9 +118,6 @@ export default function FarmPage() {
                 {farm.handoffs ? enabledMethods(farm.handoffs).map((id) => (
                   <Text key={id} style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 6, textAlign: 'center' }}>{methodInstructions(id, farm.handoffs!, false)}</Text>
                 )) : null}
-                <View style={{ marginTop: 12 }}>
-                  <Pill label={followed ? 'following' : 'follow'} on onPress={() => toggleFollow(farm.slug)} />
-                </View>
                 <View style={{ flexDirection: 'row', gap: desktop ? 36 : 22, marginTop: 32 }}>
                   <Stat n={farm.statValue} label={farm.statLabel} />
                   <Stat n={String(farm.productCount)} label="things in stock" />

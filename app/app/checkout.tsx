@@ -187,21 +187,22 @@ export default function CheckoutPage() {
           appearance,
           loader: 'never',
           excludedPaymentMethodTypes: ['klarna'],
+          paymentMethodOptions: {
+            link: { setup_future_usage: 'none' },
+          },
         });
         const express = elements.create('expressCheckout', {
           buttonHeight: 48,
           buttonType: { applePay: 'buy', googlePay: 'buy' },
           layout: { maxColumns: 1, maxRows: 3 },
-          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'auto', klarna: 'never' },
+          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'auto', amazonPay: 'never', klarna: 'never' },
           emailRequired: true,
           phoneNumberRequired: true,
           billingAddressRequired: true,
         });
-        const showExpress = (methods: unknown) => {
-          if (!dead) setExpressOn(hasWallet(methods));
-        };
-        express.on('ready', (event) => showExpress(event.availablePaymentMethods));
-        express.on('availablepaymentmethodschange', (event) => showExpress(event.paymentMethods));
+        express.on('ready', (event) => {
+          if (!dead) setExpressOn(hasWallet(event.availablePaymentMethods));
+        });
         express.on('confirm', (event) => {
           void (async () => {
             const message = await confirmRef.current(event.billingDetails);
@@ -388,15 +389,7 @@ export default function CheckoutPage() {
           {checkoutOpen ? (
             <>
               {expressOn ? <Text style={eyebrow}>express checkout</Text> : null}
-              <View
-                nativeID="express-checkout"
-                style={{
-                  height: expressOn ? undefined : 0,
-                  minHeight: expressOn ? 48 : 0,
-                  marginTop: expressOn ? 8 : 0,
-                  overflow: 'hidden',
-                }}
-              />
+              <View nativeID="express-checkout" style={{ marginTop: expressOn ? 8 : 0 }} />
               {expressOn ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 8 }}>
                   <View style={{ flex: 1, height: 1, backgroundColor: '#E3DBC8' }} />

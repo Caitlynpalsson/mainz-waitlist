@@ -28,7 +28,7 @@ export const BANK_TASK_LINE = 'Connect your bank, or choose a check.';
 export const APPROVAL_TASK_TITLE = 'Approval';
 export const APPROVAL_TASK_LINE = 'Our team gives the page a look. Approval is a process, and we walk it with you.';
 
-export const SHOPPER_PREVIEW_HEADING = "Here's how your page looks to shoppers";
+export const SHOPPER_PREVIEW_HEADING = "here's how your page looks to shoppers";
 
 /** Flower field already in the Unsplash fallback set. Used when a farm has no profile photo. */
 export const FARM_FIELD_STOCK = 'fallback-flowers';
@@ -233,7 +233,7 @@ export const GUIDE_FAQS: GuideFaq[] = [
 
 export const GUIDE_TEXT_US = '972-510-3326';
 export const GUIDE_SMS = 'sms:+19725103326';
-export const SETUP_HELP_LABEL = `Need help? Text support ${GUIDE_TEXT_US}`;
+export const SETUP_HELP_LABEL = `need help? text support ${GUIDE_TEXT_US}`;
 export const GUIDE_FALLBACK = `i don't have that one yet. text the team at ${GUIDE_TEXT_US} and a person will help.`;
 
 export function searchFaqs(audience: GuideAudience, query: string): GuideFaq[] {

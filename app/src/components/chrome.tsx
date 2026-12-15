@@ -43,10 +43,10 @@ export function Shell({
   const insets = useSafeAreaInsets();
   const installBar = useInstallBar();
   const tabs = !desktop && showTabs && !!tab;
-  const tabSpace = tabs ? 8 + 56 + Math.max(insets.bottom, 12) : Math.max(insets.bottom, 0);
+  const tabBarHeight = tabs ? 8 + 56 + Math.max(insets.bottom, 12) : 0;
   const dockSpace = !desktop && dock ? 92 : 0;
   const installSpace = installBar ? 84 : 0;
-  const bottomPad = (tabs || dock ? tabSpace + dockSpace + 48 : 32 + insets.bottom) + installSpace;
+  const bottomPad = (tabBarHeight ? tabBarHeight + 12 : 32 + insets.bottom) + (dock ? dockSpace + 12 : 0) + installSpace;
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -75,8 +75,8 @@ export function Shell({
         </View>
       ) : null}
       <ScrollView
-        style={{ flex: 1, marginBottom: tabs ? tabSpace : 0 }}
-        contentContainerStyle={{ paddingBottom: bottomPad - (tabs ? tabSpace : 0) }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: bottomPad }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={onScroll ? (event) => onScroll(event.nativeEvent.contentOffset.y) : undefined}
@@ -89,7 +89,7 @@ export function Shell({
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: tabSpace,
+          bottom: tabs ? tabBarHeight : Math.max(insets.bottom, 0),
           paddingTop: 12,
           paddingHorizontal: 20,
           paddingBottom: tabs ? 12 : Math.max(insets.bottom, 12),
