@@ -90,6 +90,9 @@ export default function CheckoutPage() {
   const nameRef = useRef<FieldFocus | null>(null);
   const emailRef = useRef<FieldFocus | null>(null);
   const linkRef = useRef<FieldFocus | null>(null);
+  const amountRef = useRef(0);
+  const quoteRef = useRef<Promise<number>>(Promise.resolve(0));
+  const prefilled = useRef(false);
   const setNameInput = useCallback((node: FieldFocus | null) => { nameRef.current = node; }, []);
   const setEmailInput = useCallback((node: FieldFocus | null) => { emailRef.current = node; }, []);
 
@@ -115,7 +118,14 @@ export default function CheckoutPage() {
   }, []);
 
   useEffect(() => {
-    if (!store.ready) return undefined;
+    if (!store.ready || prefilled.current) return;
+    prefilled.current = true;
+    setName((current) => current || store.customerName);
+    setEmail((current) => current || store.customerEmail);
+    setPhone((current) => current || store.customerPhone);
+  }, [store.ready]);
+
+  useEffect(() => {
     const session = readDraft();
     if (publicHost()) {
       setCheckoutOpen(false);
@@ -141,35 +151,43 @@ export default function CheckoutPage() {
       deliveryFeeCents: session.deliveryFeeCents || 0,
       platformFeeCents: session.platformFeeCents || 0,
     });
-    setName(store.customerName);
-    setEmail(store.customerEmail);
-    setPhone(store.customerPhone);
+    amountRef.current = session.totalCents;
     let dead = false;
+    quoteRef.current = api<Quote>('/api/quote', { method: 'POST', body: JSON.stringify(session.cart) })
+      .then((quoted) => {
+        if (dead || !quoted?.totalCents) return quoted?.totalCents || session.totalCents;
+        setTotals({
+          totalCents: quoted.totalCents,
+          merchandiseCents: quoted.merchandiseCents,
+          deliveryFeeCents: quoted.deliveryFeeCents,
+          platformFeeCents: quoted.platformFeeCents,
+        });
+        amountRef.current = quoted.totalCents;
+        payRef.current?.elements.update({ amount: quoted.totalCents });
+        return quoted.totalCents;
+      })
+      .catch(() => session.totalCents);
     const mounted: { destroy: () => void }[] = [];
     (async () => {
       try {
-        const [config, quoted] = await Promise.all([
-          api<{ checkoutOpen?: boolean; stripePublishableKey?: string }>('/api/config'),
-          api<Quote>('/api/quote', { method: 'POST', body: JSON.stringify(session.cart) }).catch(() => null),
-        ]);
+        const config = await api<{ checkoutOpen?: boolean; stripePublishableKey?: string }>('/api/config');
         if (dead) return;
         const open = config.checkoutOpen !== false && !publicHost();
         setCheckoutOpen(open);
-        const amount = quoted?.totalCents || session.totalCents;
-        if (quoted) {
-          setTotals({
-            totalCents: quoted.totalCents,
-            merchandiseCents: quoted.merchandiseCents,
-            deliveryFeeCents: quoted.deliveryFeeCents,
-            platformFeeCents: quoted.platformFeeCents,
-          });
-        }
         if (!open) return;
         const key = config.stripePublishableKey || '';
+        const amount = amountRef.current;
         if (!key.startsWith('pk_test_') || amount < 50) throw new Error('payment form is not ready');
         const stripe = await loadStripe(key);
         if (!stripe || dead) throw new Error('stripe.js did not load');
-        const elements = stripe.elements({ mode: 'payment', amount, currency: 'usd', appearance });
+        const elements = stripe.elements({
+          mode: 'payment',
+          amount,
+          currency: 'usd',
+          appearance,
+          loader: 'never',
+          excludedPaymentMethodTypes: ['klarna'],
+        });
         const express = elements.create('expressCheckout', {
           buttonHeight: 48,
           buttonType: { applePay: 'buy', googlePay: 'buy' },
@@ -179,11 +197,11 @@ export default function CheckoutPage() {
           phoneNumberRequired: true,
           billingAddressRequired: true,
         });
-        express.on('ready', (event) => {
-          const methods = event.availablePaymentMethods;
-          const any = !!methods && Object.values(methods).some(Boolean);
-          if (!dead) setExpressOn(any);
-        });
+        const showExpress = (methods: unknown) => {
+          if (!dead) setExpressOn(hasWallet(methods));
+        };
+        express.on('ready', (event) => showExpress(event.availablePaymentMethods));
+        express.on('availablepaymentmethodschange', (event) => showExpress(event.paymentMethods));
         express.on('confirm', (event) => {
           void (async () => {
             const message = await confirmRef.current(event.billingDetails);
@@ -193,7 +211,7 @@ export default function CheckoutPage() {
         express.mount('#express-checkout');
         mounted.push(express);
         const link = elements.create('linkAuthentication', {
-          defaultValues: { email: store.customerEmail },
+          defaultValues: { email: contactRef.current.email },
         });
         let linkEdited = false;
         link.on('change', (event) => {
@@ -211,8 +229,10 @@ export default function CheckoutPage() {
         linkRef.current = link;
         mounted.push(link);
         const payment = elements.create('payment', {
-          layout: 'tabs',
+          layout: { type: 'accordion', defaultCollapsed: false, radios: 'if_multiple', spacedAccordionItems: false },
           paymentMethodOrder: ['card', 'us_bank_account', 'cashapp'],
+          wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
+          walletOptions: { phoneNumberRequired: false },
           fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } },
         });
         payment.mount('#payment-element');
@@ -224,6 +244,7 @@ export default function CheckoutPage() {
         }
         mounted.push(payment);
         payRef.current = { stripe, elements };
+        if (amountRef.current !== amount) elements.update({ amount: amountRef.current });
         setNote('');
       } catch {
         if (!dead) setStripeDown(true);
@@ -235,7 +256,7 @@ export default function CheckoutPage() {
       payRef.current = null;
       linkRef.current = null;
     };
-  }, [store.ready]);
+  }, []);
 
   function remember(next: Contact) {
     setName(next.name);
@@ -275,6 +296,8 @@ export default function CheckoutPage() {
     try {
       const pay = payRef.current;
       if (pay && !stripeDown) {
+        const amount = await quoteRef.current;
+        if (amount >= 50) pay.elements.update({ amount });
         const submitted = await pay.elements.submit();
         if (submitted.error) {
           const message = submitted.error.message || 'check the card and try again.';
@@ -365,7 +388,15 @@ export default function CheckoutPage() {
           {checkoutOpen ? (
             <>
               {expressOn ? <Text style={eyebrow}>express checkout</Text> : null}
-              <View nativeID="express-checkout" style={{ marginTop: expressOn ? 8 : 0, minHeight: expressOn ? 48 : 0 }} />
+              <View
+                nativeID="express-checkout"
+                style={{
+                  height: expressOn ? undefined : 0,
+                  minHeight: expressOn ? 48 : 0,
+                  marginTop: expressOn ? 8 : 0,
+                  overflow: 'hidden',
+                }}
+              />
               {expressOn ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 8 }}>
                   <View style={{ flex: 1, height: 1, backgroundColor: '#E3DBC8' }} />
@@ -391,8 +422,7 @@ export default function CheckoutPage() {
                   />
                   {nameError ? <Text style={fieldErr}>{nameError}</Text> : null}
                 </View>
-                <Label>email</Label>
-                <View nativeID="checkout-email" collapsable={false}>
+                <View nativeID="checkout-email" collapsable={false} style={{ marginTop: 14 }}>
                   {linkDown ? (
                     <TextInput
                       ref={setEmailInput}
@@ -429,7 +459,10 @@ export default function CheckoutPage() {
                 />
               </View>
               <View style={recap}>
-                <View nativeID="payment-element" style={{ minHeight: 180 }} />
+                <View style={{ minHeight: 180 }}>
+                  <View nativeID="payment-element" style={{ opacity: ready ? 1 : 0, minHeight: 180 }} />
+                  {!ready && !stripeDown ? <CardSkeleton /> : null}
+                </View>
               </View>
               <TurnstileField onToken={setTurnstile} />
               {banner ? <Text accessibilityLiveRegion="polite" style={errorText}>{banner}</Text> : null}
@@ -503,6 +536,27 @@ function readDraft(): Draft | null {
   }
 }
 
+function hasWallet(methods: unknown): boolean {
+  if (!methods || typeof methods !== 'object') return false;
+  return Object.values(methods as Record<string, unknown>).some((value) => {
+    if (value === true) return true;
+    return !!value && typeof value === 'object' && (value as { available?: boolean }).available === true;
+  });
+}
+
+function CardSkeleton() {
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, gap: 14 }}>
+      <View style={boneLabel} />
+      <View style={boneField} />
+      <View style={boneLabel} />
+      <View style={boneField} />
+      <View style={boneLabel} />
+      <View style={boneField} />
+    </View>
+  );
+}
+
 function publicHost(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname;
@@ -566,6 +620,8 @@ const field = {
 const fieldBad = { borderWidth: 2, borderColor: fieldErrorColor };
 const linkFrame = { marginTop: 6, borderRadius: 12, borderWidth: 0, borderColor: 'transparent' as const };
 const fieldErr = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, marginTop: 4 };
+const boneLabel = { height: 10, width: 88, borderRadius: 6, backgroundColor: '#E7E1D2' };
+const boneField = { height: 48, borderRadius: 12, backgroundColor: '#F6F1E4' };
 const dockHint = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginBottom: 8 };
 const eyebrow = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, letterSpacing: 1.2, textTransform: 'uppercase' as const, color: '#4A5568', marginTop: 24 };
 const item = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
