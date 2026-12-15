@@ -404,6 +404,15 @@ export function listingCanBePublished(_status: string): boolean {
   return false;
 }
 
+/**
+ * The thank-you screen is only after the farm finishes claiming.
+ * A stored status of farm_approved by itself is not a submission:
+ * onboarding can still be untouched.
+ */
+export function listingClaimFinished(status: string | null | undefined, onboardingDone: boolean | null | undefined): boolean {
+  return status === 'farm_approved' && onboardingDone === true;
+}
+
 export function approveListing(nowIso: string): { status: 'farm_approved'; approvedAt: string; shopVisible: false } {
   return { status: 'farm_approved', approvedAt: nowIso, shopVisible: false };
 }

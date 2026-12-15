@@ -9,6 +9,7 @@ import {
   cleanPriceFix,
   draftDisplayPrice,
   listingAppearsInBrowse,
+  listingClaimFinished,
   displaySentences,
   displayTown,
   listingPhotoIsStock,
@@ -207,6 +208,10 @@ test('denying a listing records the reason, hides the page, and cannot publish i
   assert.throws(() => cleanPageRemoval('nope', ''), /reason/);
   assert.equal(LISTING_CONFIRM_LINE, "once you confirm, our team gives your page a final look. thank you for growing such good food.");
   assert.equal(LISTING_THANKS_LINE, "thank you. we're so happy to have you. our team is giving your page a final look.");
+  assert.equal(listingClaimFinished('farm_approved', false), false);
+  assert.equal(listingClaimFinished('farm_approved', true), true);
+  assert.equal(listingClaimFinished('sent', false), false);
+  assert.equal(listingClaimFinished('sent', true), false);
   assert.equal(/launch|goes live|approved to receive orders|coming soon|not taking orders|orders open at launch|pre-launch/i.test(`${LISTING_CONFIRM_LINE} ${LISTING_THANKS_LINE} ${LISTING_REMOVED_LINE}`), false);
 });
 
