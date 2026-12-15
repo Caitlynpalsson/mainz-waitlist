@@ -75,8 +75,8 @@ export function Shell({
         </View>
       ) : null}
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: bottomPad }}
+        style={{ flex: 1, marginBottom: tabs ? tabSpace : 0 }}
+        contentContainerStyle={{ paddingBottom: bottomPad - (tabs ? tabSpace : 0) }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={onScroll ? (event) => onScroll(event.nativeEvent.contentOffset.y) : undefined}
@@ -178,13 +178,14 @@ function Badge({ n }: { n: number }) {
 }
 
 function MobileBrowseHeader() {
-  const { openPicker } = usePlace();
+  const { openPicker, place } = usePlace();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 6, backgroundColor: colors.white }}>
       <View style={{ height: 48, flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="location pin" onPress={openPicker} hitSlop={12} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="location pin" onPress={openPicker} hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 }}>
           <IconPin size={18} />
+          <Text style={{ fontFamily: 'Inter', fontSize: 14, color: colors.navy }}>{place.name.toLowerCase()}</Text>
         </Pressable>
       </View>
     </View>
@@ -202,7 +203,7 @@ function BarHeader({ title, mark = false }: { title: string; mark?: boolean }) {
           <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.navy }}>{title}</Text>
         </View>
       ) : (
-        <Text style={{ flex: 1, textAlign: 'center', fontFamily: 'Inter', fontSize: title.length > 14 ? 13 : 11, fontWeight: '600', letterSpacing: title.length > 14 ? -0.2 : 2, textTransform: title.length > 14 ? 'none' : 'uppercase', color: colors.navy }}>{title}</Text>
+        <Text style={{ flex: 1, textAlign: 'center', fontFamily: 'Inter', fontSize: 16, fontWeight: '600', letterSpacing: -0.2, color: colors.navy }}>{title}</Text>
       )}
       <View style={{ width: 44 }} />
     </View>
@@ -253,7 +254,7 @@ function Footer() {
   return (
     <View style={{ marginTop: 100, borderTopWidth: 1, borderTopColor: colors.hair, paddingTop: 48, paddingBottom: 42, alignItems: 'center' }}>
       <Logo size={14} />
-      <Text style={{ fontFamily: 'Inter', fontSize: 12, color: '#6d7180', marginTop: 16, textAlign: 'center', paddingHorizontal: 24 }}>we make the luxury of eating clean accessible.</Text>
+      <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.gray, marginTop: 16, textAlign: 'center', paddingHorizontal: 24 }}>farm food, straight from the people who grow it.</Text>
       <View style={{ flexDirection: 'row', gap: 26, marginTop: 22, flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 24 }}>
         <FooterLink label="the main course standard" href="/standard" />
         <FooterLink label="for farmers" href="/for-farmers" />
@@ -263,7 +264,7 @@ function Footer() {
         </Pressable>
         <FooterLink label="help" href="/help" />
       </View>
-      <Text style={{ fontFamily: 'Inter', fontSize: 10, color: '#a3a7b2', marginTop: 22, textAlign: 'center', paddingHorizontal: 24 }}>sample farms, so you can look around.</Text>
+      <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.gray, marginTop: 22, textAlign: 'center', paddingHorizontal: 24 }}>sample farms, so you can look around.</Text>
     </View>
   );
 }

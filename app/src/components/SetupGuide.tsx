@@ -109,7 +109,10 @@ export function SetupGuide({
   }
 
   if (!state) return null;
-  const view = guideView(audience, facts, state);
+  const pageFacts = look === 'page' && audience === 'farm'
+    ? { profile: false, products: false, photos: false, bank: false, approval: false }
+    : facts;
+  const view = guideView(audience, pageFacts, state);
   const faqs = GUIDE_FAQS.filter((item) => item.audiences.includes(audience));
   const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !shown ? 76 : 0);
   const scrollMax = Math.max(220, Math.round(height * 0.86) - 168);

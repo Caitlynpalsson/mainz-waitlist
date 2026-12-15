@@ -3,7 +3,7 @@ import { WHY_MAINZ_LINES, farmPortrait, howPickupWorks, meetTheFarmLines, portra
 import { colors } from '../theme';
 import { FoodImage } from './ui';
 
-export const FARM_THANKS = "thank you for feeding utah. we're so glad you're here.";
+export const FARM_THANKS = "thanks for being here.";
 
 export function FarmBelow({
   story,

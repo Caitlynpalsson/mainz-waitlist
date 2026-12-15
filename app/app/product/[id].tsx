@@ -173,7 +173,7 @@ function getIt(product: ProductDetail): string {
   return bits.join(' · ') || 'see the farm';
 }
 
-const title = { fontFamily: 'Inter' as const, fontWeight: '800' as const, fontSize: 28, letterSpacing: -1.1, textTransform: 'uppercase' as const, color: colors.navy, marginTop: 12, textAlign: 'center' as const };
+const title = { fontFamily: 'Inter' as const, fontWeight: '600' as const, fontSize: 28, letterSpacing: -0.4, textTransform: 'lowercase' as const, color: colors.navy, marginTop: 12, textAlign: 'center' as const };
 const dek = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.ink, marginTop: 10, textAlign: 'center' as const };
 const crumb = { fontFamily: 'Inter' as const, fontSize: 12, color: colors.gray };
 const quiet = { fontFamily: 'Inter' as const, color: colors.gray, textAlign: 'center' as const, marginTop: 40 };

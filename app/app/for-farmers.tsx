@@ -53,7 +53,7 @@ const num = {
   fontFamily: 'Inter' as const,
   fontSize: 12,
   fontWeight: '500' as const,
-  color: colors.peri,
+  color: colors.navy,
   marginBottom: 8,
 };
 const stepText = {

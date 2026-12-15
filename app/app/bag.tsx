@@ -203,15 +203,18 @@ export default function Bag() {
       ) : (
         <>
           {!delivering ? (
-            <TextInput
-              value={digitsZip(store.cityZip) || store.cityZip}
-              onChangeText={(value) => store.setAddress(store.address1, value)}
-              placeholder="your zip code"
-              placeholderTextColor={colors.gray}
-              keyboardType="number-pad"
-              accessibilityLabel="your zip code"
-              style={addr1}
-            />
+            <View>
+              <Text style={leftNote}>pickup near</Text>
+              <TextInput
+                value={digitsZip(store.cityZip) || store.cityZip}
+                onChangeText={(value) => store.setAddress(store.address1, value)}
+                placeholder="your zip code"
+                placeholderTextColor={colors.gray}
+                keyboardType="number-pad"
+                accessibilityLabel="your zip code"
+                style={addr1}
+              />
+            </View>
           ) : null}
           {delivering ? (
             <Text style={leftNote}>delivery is $5 for thursday. if this route doesn't run, we'll refund the delivery fee.</Text>
@@ -291,7 +294,7 @@ export default function Bag() {
               {groups.map((group) => (
                 <View key={group.farmId} style={{ marginBottom: 28 }}>
                   <View style={{ flexDirection: desktop ? 'row' : 'column', justifyContent: 'space-between', alignItems: desktop ? 'baseline' : 'flex-start', gap: 4, marginBottom: 10 }}>
-                    <Text style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: '600', letterSpacing: 1.4, textTransform: 'uppercase', color: colors.gray }}>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: colors.gray }}>
                       {group.farmName.toLowerCase()} · {group.farmCity.toLowerCase()}
                     </Text>
                   </View>

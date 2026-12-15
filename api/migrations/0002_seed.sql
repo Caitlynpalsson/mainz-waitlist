@@ -366,7 +366,7 @@ INSERT INTO products (
   ) VALUES (
     6, 2, 2, 'peaches. the last good ones.', 'the last good ones.', 'the last good ones.',
     300, 'lb', 'may',
-    'the bench. no sprays this block.', 'fri, 6:30 am', 40,
+    'the bench. grown by may.', 'fri, 6:30 am', 40,
     1, 1, 1, 1
   );
 INSERT INTO product_options (product_id, kind, name, price_cents, unit, sort_order) VALUES (6, 'variety', 'redhaven', 300, 'lb', 0);

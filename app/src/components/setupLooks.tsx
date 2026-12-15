@@ -178,15 +178,16 @@ export function OfficialLook(props: LookHandlers) {
 
 export function PageLook(props: LookHandlers) {
   const insets = useSafeAreaInsets();
+  const { desktop } = useLayout();
   const { view } = props;
   const following = nextStep(view);
   const done = view.steps.filter((step) => step.done);
   const current = view.complete ? null : view.current;
   const progress = view.total ? ((view.complete ? view.total : Math.min(view.total, view.doneCount + 1)) / view.total) * 100 : 0;
   return (
-    <View style={[{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.white }, tilesBottom(insets.bottom)]}>
+    <View style={[{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.cream }, tilesBottom(insets.bottom)]}>
       <View style={pageBar}>
-        <Logo size={16} onPress={false} />
+        {desktop ? <View style={{ width: 44 }} /> : <Logo size={16} onPress={false} />}
         <CloseSetup onPress={props.onClose} />
       </View>
       <Text style={pageName}>{props.farmName.trim() || 'Your farm'}</Text>
@@ -248,7 +249,7 @@ function GuideExtras({ faqs, questionsOpen, onToggleQuestions, onClose, tone }: 
         <Text key={item.id} style={answer}>{item.q} {item.a}</Text>
       )) : null}
       <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} {...keyboardFocus} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={hit}>
-        <Text style={tone === 'letter' ? letterLink : link}>{SETUP_HELP_LABEL}</Text>
+        <Text style={tone === 'letter' ? letterLink : tone === 'page' ? pageLink : link}>{SETUP_HELP_LABEL}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Hide for now" {...keyboardFocus} onPress={onClose} style={hit}>
         <Text style={[quiet, tone === 'page' ? { color: setupCaption } : tone === 'letter' ? { color: muted } : null]}>Hide for now</Text>
@@ -296,7 +297,7 @@ const fillBtn = { minHeight: 48, borderRadius: 999, backgroundColor: '#5C4030', 
 const fillText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.white };
 const ghostBtn = { minHeight: 48, borderRadius: 999, borderWidth: 1, borderColor: '#5C4030', alignItems: 'center' as const, justifyContent: 'center' as const, marginTop: 10 };
 const ghostText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: '#5C4030' };
-const quiet = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
+const quiet = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray, textTransform: 'lowercase' as const };
 const hit = { minHeight: 44, justifyContent: 'center' as const };
 const officialFarm = { fontFamily: 'Inter' as const, fontSize: 26, lineHeight: 32, fontWeight: '600' as const, color: colors.navy, marginTop: 22 };
 const officialKicker = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray, marginTop: 6 };
@@ -316,11 +317,13 @@ const trustItem = { fontFamily: 'Inter' as const, fontSize: 12, lineHeight: 16, 
 const faq = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 8 };
 const letterAnswer = { fontFamily: serif, fontSize: 16, lineHeight: 24, color: '#3C332A', marginTop: 10 };
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textDecorationLine: 'underline' as const };
+const pageLink = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy };
 const letterLink = { fontFamily: serif, fontSize: 16, color: '#5C4030', textDecorationLine: 'underline' as const };
 const pageBar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
-const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 16, textAlign: 'center' as const };
-const pageSubtitle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, textAlign: 'center' as const };
-const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 8, textAlign: 'center' as const };
+const lower = { textTransform: 'lowercase' as const };
+const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 16, textAlign: 'center' as const, ...lower };
+const pageSubtitle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, textAlign: 'center' as const, ...lower };
+const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 8, textAlign: 'center' as const, ...lower };
 const savedNote = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy, marginTop: 8, textAlign: 'center' as const };
 const pageTrack = { height: 3, borderRadius: 99, backgroundColor: '#E6E8EC', marginTop: 8, overflow: 'hidden' as const };
 const pageBtn = { marginTop: 20, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
@@ -334,6 +337,6 @@ function tilesBottom(inset: number) {
   return { paddingBottom: 48 + inset };
 }
 const checkMark = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
-const compactTitle = { flex: 1, fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy };
-const tileTitle = { fontFamily: 'Inter' as const, fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: colors.navy };
-const pageTip = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8 };
+const compactTitle = { flex: 1, fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, ...lower };
+const tileTitle = { fontFamily: 'Inter' as const, fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: colors.navy, ...lower };
+const pageTip = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, ...lower };

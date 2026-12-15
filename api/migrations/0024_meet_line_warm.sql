@@ -2,7 +2,7 @@
 -- Only listings we could verify. No phone numbers. No new facts.
 -- Matched by profile photo or farm name so a draft keeps its line.
 
-UPDATE listing_drafts SET meet_line = 'anderson family farms is a family-run dairy and livestock farm in huntington, utah, since 2011. they raise dairy cows and livestock with traditional farming practices and sell raw milk, beef, chicken, and eggs directly to local families.'
+UPDATE listing_drafts SET meet_line = 'anderson family farms is a family-run dairy and livestock farm in huntington, utah, since 2011. they raise dairy cows and livestock with traditional farming practices and sell milk, beef, chicken, and eggs directly to local families.'
 WHERE profile_photo = 'profile-87-farms' OR lower(farm_name) LIKE '%87 farm%' OR lower(farm_name) LIKE '%anderson family%';
 
 UPDATE listing_drafts SET meet_line = 'gilgen farm in american fork sells pasture-raised chicken, raw honey, flower plants, and vegetable plants, and you pick them up.'
@@ -38,5 +38,5 @@ WHERE profile_photo = 'profile-hollow-tree-honey' OR lower(farm_name) LIKE '%hol
 UPDATE listing_drafts SET meet_line = 'keeper of the b specializes in raw, unfiltered, unpasteurized local utah honey. they also sell beeswax candles, beeswax wraps, bee pollen, and chapstick.'
 WHERE profile_photo = 'profile-keeper-of-the-b' OR lower(farm_name) LIKE '%keeper of the b%';
 
-UPDATE listing_drafts SET meet_line = 'utah natural meat is a family farm in west jordan. they raise grass-only beef and lamb, pastured chicken, turkey, and eggs, and grass-fed raw milk from their small dairy.'
+UPDATE listing_drafts SET meet_line = 'utah natural meat is a family farm in west jordan. they raise grass-only beef and lamb, pastured chicken, turkey, and eggs, and milk from their small dairy.'
 WHERE profile_photo = 'profile-utah-natural-meat' OR lower(farm_name) LIKE '%utah natural%';

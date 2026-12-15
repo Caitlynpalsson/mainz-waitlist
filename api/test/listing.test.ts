@@ -310,7 +310,7 @@ test('farm pages keep a short story and never promise a launch', () => {
 test('onboarding saves a preference and never shows a stored phone', () => {
   assert.equal(onboardingStep('pay'), 'pay');
   assert.equal(onboardingStep('nope'), null);
-  assert.equal(ONBOARDING_WELCOME, 'yay, welcome to the main course! 🌱');
+  assert.equal(ONBOARDING_WELCOME, 'yay, welcome to the main course!');
   const shown = publicOnboarding({
     reach_via: 'text',
     reach_email: 'ada@farm.test',
@@ -328,7 +328,7 @@ test('onboarding saves a preference and never shows a stored phone', () => {
   const copy = `${ONBOARDING_WELCOME} ${ONBOARDING_DONE} ${onboardingQuestions()}`;
   assert.equal(/launch|approved to receive orders/i.test(copy), false);
   assert.equal(onboardingQuestions(), ONBOARDING_TEXT_LINE);
-  assert.equal(ONBOARDING_TEXT_LINE, 'text us at 972-510-3326 to stay in touch with the main course team 💬');
+  assert.equal(ONBOARDING_TEXT_LINE, 'text us at 972-510-3326 to stay in touch with the main course team');
   assert.equal(ONBOARDING_SMS, 'sms:+19725103326');
   assert.equal(ONBOARDING_TEXT_LINE.includes(ONBOARDING_TEXT_US), true);
   assert.equal(PAY_STEP_TITLE, 'how do you want to get paid?');

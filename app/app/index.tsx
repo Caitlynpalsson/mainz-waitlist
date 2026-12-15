@@ -10,7 +10,7 @@ import { originQuery, usePlace } from '../src/lib/place';
 import { useStore } from '../src/lib/store';
 import type { BrowseResponse, ProductCard } from '../src/lib/types';
 import { colors, useLayout } from '../src/theme';
-import { searchPublicFarms } from '../../api/src/search';
+import { searchProducts, searchPublicFarms } from '../../api/src/search';
 import { FarmSearchField, SEARCH_EMPTY } from '../src/components/miniSearch';
 
 const CATS = ['all', 'produce', 'eggs', 'honey', 'dairy', 'meat', 'bakery', 'pantry'];
@@ -39,7 +39,7 @@ export default function Browse() {
     return () => clearTimeout(timer);
   }, [draft, q]);
 
-  const products = data?.products || [];
+  const products = searchProducts(data?.products || [], q);
   const farms = searchPublicFarms(data?.farms || [], farmQuery);
   const gap = desktop ? 36 : 18;
   const cols = !desktop && !q && season === 'week' ? 1 : desktop ? seasonCols : 2;
@@ -57,8 +57,8 @@ export default function Browse() {
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: desktop ? 22 : 16 }}
           >
             <IconPin size={14} />
-            <Text style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: '600', letterSpacing: 1.6, textTransform: 'uppercase', color: colors.gray }}>
-              {here.place.name.toLowerCase()}, ut · {data ? data.farmCount : '–'} farm{data?.farmCount === 1 ? '' : 's'} near you
+            <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: colors.gray }}>
+              {here.place.name.toLowerCase()}, ut · {data ? data.farmCount : ''} farm{data?.farmCount === 1 ? '' : 's'} near you
             </Text>
           </Pressable>
           <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: colors.navy, marginTop: 14, textAlign: 'center' }}>
@@ -93,8 +93,8 @@ export default function Browse() {
         <View style={{ marginTop: desktop ? 84 : 36 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 22 }}>
             <Cap>{q ? 'matches' : 'in season this week'}</Cap>
-            {!q && season === 'week' ? (
-              <Pressable onPress={() => router.setParams({ season: 'all' })}><Text style={see}>see all</Text></Pressable>
+            {!q && season === 'week' && products.length ? (
+              <Pressable onPress={() => router.setParams({ season: 'all' })} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={see}>see all</Text></Pressable>
             ) : null}
           </View>
           {!desktop && !q && season === 'week' ? (
@@ -106,13 +106,13 @@ export default function Browse() {
               ))}
             </Grid>
           )}
-          {!loading && products.length === 0 ? <Text style={quiet}>nothing under that name yet.</Text> : null}
+          {!loading && products.length === 0 ? <Text style={quiet}>{category !== 'all' && !q ? `no ${category} near you yet.` : 'nothing under that name yet.'}</Text> : null}
         </View>
 
         <View style={{ marginTop: desktop ? 88 : 48 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 18 }}>
             <Cap>farms near you</Cap>
-            <Pressable onPress={() => router.push('/farms')}><Text style={see}>see all {data?.farmCount || ''}</Text></Pressable>
+            <Pressable onPress={() => router.push('/farms')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={see}>see all</Text></Pressable>
           </View>
           <View style={{ maxWidth: 420, marginBottom: 22 }}>
             <FarmSearchField value={farmQuery} onChange={setFarmQuery} />

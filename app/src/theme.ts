@@ -5,7 +5,7 @@ export const colors = {
   cream: '#F3F0E4',
   peri: '#9FBBE0',
   red: '#FF1E1E',
-  gray: '#8A8F9C',
+  gray: '#5C6570',
   ink: '#4A5164',
   hair: 'rgba(20,33,61,0.12)',
   white: '#FFFFFF',

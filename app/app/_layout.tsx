@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useFonts } from 'expo-font';
-import { Stack, router } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { InstallPrompt } from '../src/components/InstallPrompt';
@@ -9,6 +9,26 @@ import { LocationSheet } from '../src/components/LocationSheet';
 import { bootNative } from '../src/lib/nativeShell';
 import { PlaceProvider } from '../src/lib/place';
 import { StoreProvider } from '../src/lib/store';
+import { usePageTitle } from '../src/lib/pageTitle';
+
+const TITLES: Record<string, string> = {
+  '/': 'the main course',
+  '/farms': 'farms',
+  '/bag': 'your bag',
+  '/you': 'you',
+  '/help': 'help',
+  '/for-farmers': 'for farmers',
+  '/apply': 'apply',
+  '/standard': 'the standard',
+  '/reps': 'sell with us',
+  '/checkout': 'checkout',
+};
+
+function RouteTitle() {
+  const path = usePathname();
+  usePageTitle(TITLES[path] || 'the main course');
+  return null;
+}
 
 export default function RootLayout() {
   const [ready] = useFonts({
@@ -24,6 +44,7 @@ export default function RootLayout() {
       <StoreProvider>
         <PlaceProvider>
           <StatusBar style="dark" />
+          <RouteTitle />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#ffffff' } }} />
           <LocationSheet />
           <InstallPrompt />

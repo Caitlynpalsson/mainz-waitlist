@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { usePathname } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setInstallBar, useOverlayOpen } from '../lib/overlay';
 import { colors } from '../theme';
 
@@ -9,6 +11,9 @@ export function InstallPrompt() {
   const [event, setEvent] = useState<PromptEvent | null>(null);
   const [hidden, setHidden] = useState(true);
   const covered = useOverlayOpen();
+  const path = usePathname();
+  const insets = useSafeAreaInsets();
+  const onListing = path.startsWith('/listing/');
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -26,7 +31,8 @@ export function InstallPrompt() {
   }, []);
 
   const iphone = Platform.OS === 'web' && typeof window !== 'undefined' && /iphone|ipad/i.test(window.navigator.userAgent);
-  const visible = Platform.OS === 'web' && !hidden && !covered && (!!event || iphone);
+  const visible = Platform.OS === 'web' && !hidden && !covered && !onListing && (!!event || iphone);
+  const tabBar = 8 + 56 + Math.max(insets.bottom, 12);
   useEffect(() => {
     setInstallBar(visible);
     return () => setInstallBar(false);
@@ -40,7 +46,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <View accessibilityRole="summary" accessibilityLabel="add the main course to your home screen" style={bar}>
+    <View accessibilityRole="summary" accessibilityLabel="add the main course to your home screen" style={[bar, { bottom: tabBar + 12 }]}>
       <Text style={copy}>add the main course to your home screen.</Text>
       {event ? (
         <Pressable accessibilityRole="button" accessibilityLabel="add to home screen" onPress={() => { void event.prompt().then(dismiss); }} style={button}>
@@ -54,9 +60,9 @@ export function InstallPrompt() {
   );
 }
 
-const bar = { position: 'fixed' as 'absolute', left: 12, right: 12, bottom: 12, zIndex: 20, backgroundColor: colors.cream, borderRadius: 18, padding: 14, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const, borderWidth: 1, borderColor: 'rgba(20,33,61,0.08)' };
+const bar = { position: 'fixed' as 'absolute', left: 12, right: 12, zIndex: 20, backgroundColor: colors.cream, borderRadius: 18, padding: 14, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const, borderWidth: 1, borderColor: 'rgba(20,33,61,0.08)' };
 const copy = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, flexGrow: 1 };
 const hint = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
-const button = { backgroundColor: colors.navy, borderRadius: 999, minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' as const };
+const button = { backgroundColor: colors.navy, borderRadius: 999, minHeight: 44, minWidth: 44, paddingHorizontal: 14, justifyContent: 'center' as const, alignItems: 'center' as const };
 const buttonText = { fontFamily: 'Inter' as const, color: colors.cream, fontWeight: '600' as const };
-const hit = { minHeight: 36, justifyContent: 'center' as const };
+const hit = { minHeight: 44, minWidth: 44, justifyContent: 'center' as const, alignItems: 'center' as const, paddingHorizontal: 8 };

@@ -20,6 +20,7 @@ import { SetupGuide } from '../../../src/components/SetupGuide';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
 import { useOverlay } from '../../../src/lib/overlay';
+import { usePageTitle } from '../../../src/lib/pageTitle';
 
 type Product = { id?: number; name: string; priceCents: number; unit: string; photoKey: string; priceStatus?: string; availability?: string };
 type Food = { id: number; name: string; unit: string; photo: string };
@@ -56,6 +57,7 @@ export default function ListingApproval() {
   const gap = desktop ? 36 : 14;
   const cell = useBoxWidth(shopCols, gap);
   const [data, setData] = useState<Listing | null>(null);
+  usePageTitle(data?.farmName || '');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [sheet, setSheet] = useState(false);
@@ -629,7 +631,7 @@ export default function ListingApproval() {
               ) : null}
               {sheet || down ? null : (
                 <View style={banner}>
-                  <Text style={bannerTitle}>made with love for {data.farmName.toLowerCase()} 🌱</Text>
+                  <Text style={bannerTitle}>made with love for {data.farmName.toLowerCase()}</Text>
                   <Text style={bannerBody}>we built this page for you from your website. it's yours. tap to make it official, change anything, or take it down anytime.</Text>
                   <TextUsLine style={bannerTextUs} />
                   <View style={{ marginTop: 16, width: '100%', maxWidth: 320, opacity: guideOpen ? 0 : 1 }} pointerEvents={guideOpen ? 'none' : 'auto'}>
@@ -702,13 +704,15 @@ export default function ListingApproval() {
                   </View>
                   );
                 })}
+                {showPageSetup ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => openChange('what else do you sell?')}
-                  style={{ width: cell, minHeight: Math.round(cell * 1.16), borderRadius: 28, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.peri, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 16 }}
+                  style={{ width: cell, minHeight: Math.round(cell * 1.25), borderRadius: 28, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.peri, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 16 }}
                 >
                   <Text style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: '600', color: colors.navy, textAlign: 'center' }}>+ add more products</Text>
                 </Pressable>
+                ) : null}
               </Grid>
               {productQuery && searchProducts(data.products, productQuery).length === 0 ? <Text style={{ ...quiet, marginTop: 22 }}>{SEARCH_EMPTY}</Text> : null}
               {productQuery.trim() ? null : <FarmBelow story={data.story} alreadyShown={data.story} meetLine={data.meetLine} pickupLine={data.pickupLine} town={data.location} grows={data.products.map((product) => product.name)} photo={data.profilePhoto} width={cell * shopCols} />}
@@ -821,7 +825,7 @@ function DownSheet({
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="keep my page" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.28)' }} />
         <View style={{ backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 28 + insets.bottom }}>
-          <Text style={headline}>no worries 🌱 mind telling us why?</Text>
+          <Text style={headline}>no worries. mind telling us why?</Text>
           <View style={reasonRow}>
             {REMOVE_REASONS.map((choice) => {
               const on = reason === choice;
@@ -864,8 +868,8 @@ function DownPortrait({ photo, name }: { photo?: string; name: string }) {
   const known = !!photo && photo !== 'placeholder' && !!photoSource(photo);
   if (!known) {
     return (
-      <View style={{ width: size, height: size, borderRadius: 16, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 28 }}>🌱</Text>
+      <View style={{ width: size, height: size, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.cream }}>
+        <FoodImage photo="" name={name} width={size} height={size} />
       </View>
     );
   }

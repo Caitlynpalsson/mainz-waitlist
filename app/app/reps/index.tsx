@@ -51,7 +51,6 @@ export default function Reps() {
     <Shell nav="farmers" top="bar" title={REP_PAGE_TITLE}>
       <Wrap style={{ paddingTop: desktop ? 64 : 28 }}>
         <View style={{ maxWidth: 460, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
-          <Text style={headline}>{REP_PAGE_TITLE}</Text>
           {REP_PAGE_LINES.map((line) => <Text key={line} style={body}>{line}</Text>)}
           {joined ? (
             <View style={{ width: '100%', marginTop: 28 }}>

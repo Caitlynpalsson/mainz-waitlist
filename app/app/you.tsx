@@ -3,7 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Shell } from '../src/components/chrome';
 import { TurnstileField } from '../src/components/SiteExtras';
-import { Cap, Hair, PrimaryButton, Wrap } from '../src/components/ui';
+import { Hair, PrimaryButton, Wrap } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { REP_CODE_KEY } from '../../api/src/reps';
 import { colors, useLayout } from '../src/theme';
@@ -16,7 +16,6 @@ const links = [
   ['the main course standard', '/standard'],
   ['for farmers', '/for-farmers'],
   ['help', '/help'],
-  ['admin', '/admin'],
 ] as const;
 
 export default function You() {
@@ -59,7 +58,6 @@ export default function You() {
     <Shell nav={null} tab="you" showTabs top="bar" title="you">
       <Wrap style={{ paddingTop: desktop ? 64 : 16 }}>
         <View style={{ maxWidth: 460, alignSelf: 'center', width: '100%' }}>
-          <Cap>you</Cap>
           <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy, marginTop: 12 }}>
             no account yet. leave your name and we'll keep your spot.
           </Text>

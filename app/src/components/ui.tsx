@@ -26,7 +26,8 @@ export function FarmAvatar({ photo, name, size = 72 }: { photo?: string | null; 
 }
 
 export function FoodImage({ photo, name, width, height }: { photo: string; name: string; width: number; height: number }) {
-  const source = photoSource(photo) || fallbackPhoto(name);
+  const [failed, setFailed] = useState(false);
+  const source = (!failed && photoSource(photo)) || fallbackPhoto(name || 'produce');
   const [ready, setReady] = useState(false);
   return (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: colors.cream }}>
@@ -35,6 +36,7 @@ export function FoodImage({ photo, name, width, height }: { photo: string; name:
         resizeMode="cover"
         accessibilityLabel={name}
         onLoad={() => setReady(true)}
+        onError={() => { setFailed(true); setReady(false); }}
         style={{ width, height, opacity: ready ? 1 : 0 }}
       />
     </View>
@@ -106,7 +108,7 @@ export function Pill({
   small?: boolean;
 }) {
   const style: ViewStyle = {
-    height: small ? 26 : 32,
+    height: small ? 32 : 36,
     paddingHorizontal: small ? 10 : 14,
     borderRadius: 999,
     borderWidth: 1,
@@ -124,7 +126,7 @@ export function Pill({
   );
   if (!onPress) return <View style={style}>{icon}{text}</View>;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }} style={({ pressed }) => [style, { opacity: pressed ? 0.75 : 1 }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={{ top: small ? 8 : 4, bottom: small ? 8 : 4, left: 8, right: 8 }} style={({ pressed }) => [style, { opacity: pressed ? 0.75 : 1 }]}>
       {icon}{text}
     </Pressable>
   );
@@ -134,7 +136,7 @@ export function Qty({ value, onChange, tall = false }: { value: number; onChange
   return (
     <View style={{
       width: tall ? 120 : 96,
-      height: tall ? 52 : 34,
+      height: tall ? 52 : 44,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: colors.hair,
@@ -145,7 +147,7 @@ export function Qty({ value, onChange, tall = false }: { value: number; onChange
       backgroundColor: colors.white,
     }}>
       <Pressable accessibilityLabel="less" onPress={() => onChange(value - 1)} hitSlop={8}>
-        <Text style={{ fontFamily: 'Inter', fontSize: tall ? 22 : 16, fontWeight: '300', color: colors.navy }}>–</Text>
+        <Text style={{ fontFamily: 'Inter', fontSize: tall ? 22 : 16, fontWeight: '300', color: colors.navy }}>-</Text>
       </Pressable>
       <Text style={{ fontFamily: 'Inter', fontSize: tall ? 15 : 13, fontWeight: '500', color: colors.navy }}>{value}</Text>
       <Pressable accessibilityLabel="more" onPress={() => onChange(value + 1)} hitSlop={8}>
@@ -224,7 +226,7 @@ const nameStyle: TextStyle = { fontFamily: 'Inter', fontSize: 13.5, fontWeight: 
 const noteStyle: TextStyle = { fontFamily: 'Inter', fontSize: 12, color: colors.gray, marginTop: 4 };
 
 export function SeasonCard({ product, width, saved, onSave, textInset = 0 }: { product: ProductCard; width: number; saved?: boolean; onSave?: () => void; textInset?: number }) {
-  const height = Math.round(width / 0.8);
+  const height = Math.round(width * 1.25);
   return (
     <Pressable accessibilityRole="link" onPress={() => router.push(`/product/${product.id}`)} style={{ width }}>
       <View style={{ width, height, borderTopLeftRadius: 9999, borderTopRightRadius: 9999, overflow: 'hidden', backgroundColor: '#111' }}>
@@ -256,7 +258,7 @@ export function ShopCard({ product, width, onPress, onPricePress }: {
   onPress?: () => void;
   onPricePress?: () => void;
 }) {
-  const height = Math.round(width * 1.16);
+  const height = Math.round(width * 1.25);
   const price = `${dollars(product.priceCents, 'auto')} / ${product.unit}`;
   const open = onPress ?? (() => router.push(`/product/${product.id}`));
   return (
@@ -269,35 +271,30 @@ export function ShopCard({ product, width, onPress, onPricePress }: {
         <FoodImage photo={product.photo} name={product.name} width={width} height={height} />
       </View>
       {product.farmIsDemo ? <View style={{ marginTop: 12, alignItems: 'flex-start' }}><SamplePill /></View> : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: product.farmIsDemo ? 8 : 12, gap: 8 }}>
-        <Text style={{ fontFamily: 'Inter', fontSize: 13.5, fontWeight: '500', color: colors.navy, flex: 1 }}>{product.name}</Text>
-        {onPricePress ? (
-          <Pressable onPress={onPricePress} accessibilityLabel={`price for ${product.name}`}>
-            <Text style={{ fontFamily: 'Inter', fontSize: 13.5, fontWeight: '600', color: colors.navy }}>{price}</Text>
-          </Pressable>
-        ) : (
-          <Text style={{ fontFamily: 'Inter', fontSize: 13.5, fontWeight: '600', color: colors.navy }}>{price}</Text>
-        )}
-      </View>
+      <Text style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: '500', color: colors.navy, marginTop: product.farmIsDemo ? 8 : 12, textTransform: 'lowercase' }}>{product.name}</Text>
+      {onPricePress ? (
+        <Pressable onPress={onPricePress} accessibilityLabel={`price for ${product.name}`} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: '600', color: colors.navy }} numberOfLines={1}>{price}</Text>
+        </Pressable>
+      ) : (
+        <Text style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: '600', color: colors.navy, marginTop: 2 }} numberOfLines={1}>{price}</Text>
+      )}
       {product.note ? <Text style={noteStyle}>{product.note}</Text> : null}
     </Pressable>
   );
 }
 
 export function MoreCard({ product, width }: { product: ProductCard; width: number }) {
-  const height = Math.round(width * 1.12);
+  const height = Math.round(width * 1.25);
   return (
     <Pressable accessibilityRole="link" onPress={() => router.push(`/product/${product.id}`)} style={{ width, alignItems: 'center' }}>
       <View style={{ width, height, borderTopLeftRadius: 9999, borderTopRightRadius: 9999, overflow: 'hidden', backgroundColor: '#111' }}>
         <FoodImage photo={product.photo} name={product.name} width={width} height={height} />
       </View>
       {product.farmIsDemo ? <View style={{ marginTop: 12 }}><SamplePill /></View> : null}
-      <Text style={[nameStyle, { marginTop: product.farmIsDemo ? 8 : 14, textAlign: 'center' }]}>{product.name}</Text>
-      <Text style={[noteStyle, { textAlign: 'center' }]}>
-        {product.note}
-        {product.note ? ' · ' : ''}
-        <Text style={{ color: colors.navy, fontWeight: '600' }}>{dollars(product.priceCents, 'auto')} / {product.unit}</Text>
-      </Text>
+      <Text style={[nameStyle, { marginTop: product.farmIsDemo ? 8 : 14, textAlign: 'center', textTransform: 'lowercase' }]}>{product.name}</Text>
+      {product.note ? <Text style={[noteStyle, { textAlign: 'center' }]}>{product.note}</Text> : null}
+      <Text style={[noteStyle, { textAlign: 'center', color: colors.navy, fontWeight: '600' }]} numberOfLines={1}>{dollars(product.priceCents, 'auto')} / {product.unit}</Text>
     </Pressable>
   );
 }
@@ -345,7 +342,7 @@ export function FulfillmentPills({ pickup, delivery }: { pickup?: string; delive
 
 export function Cap({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
   return (
-    <Text style={{ fontFamily: 'Inter', fontSize: 10.5, fontWeight: '600', letterSpacing: 2, textTransform: 'uppercase', color: muted ? colors.gray : colors.navy }}>
+    <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', letterSpacing: 0.4, color: muted ? colors.gray : colors.navy }}>
       {children}
     </Text>
   );

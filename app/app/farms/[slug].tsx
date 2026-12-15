@@ -18,6 +18,7 @@ import { searchProducts } from '../../../api/src/search';
 import { shareLine } from '../../src/lib/site';
 import { enabledMethods, methodInstructions } from '../../../api/src/handoff';
 import { colors, useLayout } from '../../src/theme';
+import { usePageTitle } from '../../src/lib/pageTitle';
 
 type Payload = { farm: FarmDetail; products: ProductCard[] };
 
@@ -35,6 +36,7 @@ export default function FarmPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [productQuery, setProductQuery] = useState('');
   const farm = data?.farm;
+  usePageTitle(farm?.name || '');
   const followed = farm ? follows.includes(farm.slug) : false;
   const gap = desktop ? 36 : 14;
   const cell = useBoxWidth(shopCols, gap);

@@ -191,8 +191,8 @@ function sentenceName(name: string): string {
 const bar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
 const backBtn = { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: colors.white, paddingHorizontal: 12, alignItems: 'center' as const, justifyContent: 'center' as const };
 const backText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
-const titleStyle = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 28 };
-const subStyle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, textAlign: 'center' as const, marginTop: 8 };
+const titleStyle = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 28, textTransform: 'lowercase' as const };
+const subStyle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, textAlign: 'center' as const, marginTop: 8, textTransform: 'lowercase' as const };
 const doneBtn = { marginTop: 28, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const pinBar = {
   position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute',
@@ -206,9 +206,9 @@ const pinBar = {
   paddingHorizontal: 20,
   paddingTop: 12,
 };
-const doneText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.white };
+const doneText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.white, textTransform: 'lowercase' as const };
 const secondaryBtn = { marginTop: 8, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
-const secondaryText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy };
+const secondaryText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy, textTransform: 'lowercase' as const };
 const noteStyle = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy, textAlign: 'center' as const, marginTop: 16 };
 const nameStyle = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, marginTop: 10 };
 const priceStyle = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 2 };

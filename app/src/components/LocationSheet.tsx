@@ -12,8 +12,8 @@ export function LocationSheet() {
   const insets = useSafeAreaInsets();
   useOverlay(place.open);
 
-  return (
-    <Modal visible={place.open} transparent animationType="fade" onRequestClose={place.closePicker}>
+  if (Platform.OS === 'web' && !place.open) return null;
+  const frame = (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1, justifyContent: 'flex-end' }}
@@ -24,7 +24,7 @@ export function LocationSheet() {
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.35)' }}
         />
         <View style={{ backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 36 + insets.bottom }}>
-          <Text style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: '600', letterSpacing: 1.8, textTransform: 'uppercase', color: colors.gray }}>
+          <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: colors.gray }}>
             where are you
           </Text>
           <Text style={{ fontFamily: 'Inter', fontSize: 18, fontWeight: '600', color: colors.navy, marginTop: 8 }}>
@@ -63,6 +63,13 @@ export function LocationSheet() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+  );
+  if (Platform.OS === 'web') {
+    return <View style={{ position: 'fixed' as 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 80 }}>{frame}</View>;
+  }
+  return (
+    <Modal visible={place.open} transparent animationType="fade" onRequestClose={place.closePicker}>
+      {frame}
     </Modal>
   );
 }

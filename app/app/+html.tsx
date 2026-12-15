@@ -20,15 +20,17 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta name="mobile-web-app-capable" content="yes" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="icon" href="/favicon.png" />
-        <link rel="apple-touch-icon" href="/icon-192.png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <title>the main course. real food from people with names.</title>
-        <meta name="description" content="the main course. farms near you, with the price the farmer set." />
+        <meta name="description" content="real food from people with names." />
         <meta property="og:title" content="the main course" />
         <meta property="og:description" content="real food from people with names." />
+        <meta property="og:image" content="https://themaincoursemarket.com/og.png" />
         <meta property="og:type" content="website" />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="the main course" />
         <meta name="twitter:description" content="real food from people with names." />
+        <meta name="twitter:image" content="https://themaincoursemarket.com/og.png" />
         <meta name="apple-mobile-web-app-title" content="main" />
         <link rel="canonical" href="https://themaincoursemarket.com/" />
         <meta property="og:url" content="https://themaincoursemarket.com/" />
