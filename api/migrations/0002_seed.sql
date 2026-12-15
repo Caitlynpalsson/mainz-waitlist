@@ -270,7 +270,7 @@ no sprays. no warehouse. no story about it.', 'sam and jo hale farm 38 acres in 
     'beets', 'beets, eggs',
     1, 1, 'sat', 'wed',
     'sat', 'wed,thu',
-    '4100 s 1700 w, spanish fork', 'saturday at the stand, end of the lane. 4100 s 1700 w, spanish fork. 9 am to noon. honk if the dog is out. it''s free.', '{"pickup":[{"day":"sat","label":"sat · 9 am–12 pm"}],"delivery":[{"day":"wed","label":"wed · 9–11 am"},{"day":"wed","label":"wed · 4–6 pm"},{"day":"thu","label":"thu · 9–11 am"}]}',
+    '4100 s 1700 w, spanish fork', 'saturday at the stand, end of the lane. 9 am to noon. honk if the dog is out. it''s free.', '{"pickup":[{"day":"sat","label":"sat · 9 am–12 pm"}],"delivery":[{"day":"wed","label":"wed · 9–11 am"},{"day":"wed","label":"wed · 4–6 pm"},{"day":"thu","label":"thu · 9–11 am"}]}',
     'approved', 1, 1, 'demo-willow-creek',
     'beets, carrots, eggs, strawberries, tomatoes', 'farm stand, farmers market', 'both', ''
   );
@@ -356,7 +356,7 @@ the last good ones are the point.', 'east bench is a small orchard above santaqu
     'peach', 'peaches, cherries',
     1, 0, 'sat', '',
     'sat,sun', '',
-    '120 e bench rd, santaquin', 'saturday and sunday, 9 am to 1 pm, at the shed. 120 e bench rd, santaquin. bring a box or use ours.', '{"pickup":[{"day":"sat","label":"sat · 9 am–1 pm"},{"day":"sun","label":"sun · 9 am–1 pm"}],"delivery":[]}',
+    '120 e bench rd, santaquin', 'saturday and sunday, 9 am to 1 pm, at the shed. bring a box or use ours.', '{"pickup":[{"day":"sat","label":"sat · 9 am–1 pm"},{"day":"sun","label":"sun · 9 am–1 pm"}],"delivery":[]}',
     'approved', 1, 1, 'demo-east-bench',
     'peaches, cherries, apples', 'farm stand', 'pickup', ''
   );
@@ -465,7 +465,7 @@ not from a bear bottle.', 'ada moss keeps about 80 hives around payson. the hone
     'comb', 'honey, comb',
     1, 1, 'fri', 'wed',
     'fri', 'wed',
-    '40 w utah ave, payson', 'friday, 10 am to 4 pm, side door on utah ave. 40 w utah ave, payson.', '{"pickup":[{"day":"fri","label":"fri · 10 am–4 pm"}],"delivery":[{"day":"wed","label":"wed · 12–4 pm"}]}',
+    '40 w utah ave, payson', 'friday, 10 am to 4 pm, side door on utah ave.', '{"pickup":[{"day":"fri","label":"fri · 10 am–4 pm"}],"delivery":[{"day":"wed","label":"wed · 12–4 pm"}]}',
     'approved', 1, 1, 'demo-bee-loud',
     'honey, comb', 'farmers market, online', 'both', ''
   );

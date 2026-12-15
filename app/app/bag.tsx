@@ -9,6 +9,7 @@ import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
 import { digitsZip, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
+import { withoutRepeatedSentences } from '../../api/src/handoff';
 import { formatFulfillment } from '../../api/src/schedule';
 import { isNativeShell, shopOrigin } from '../../api/src/nativeLinks';
 import { openUrl } from '../src/lib/nativeShell';
@@ -163,7 +164,7 @@ export default function Bag() {
         summary: groups.map((group) => {
           const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
           const when = scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quoted?.cutoff, quote?.route);
-          const note = [quoted?.instructions, quoted?.cooler].filter(Boolean).join(' ');
+          const note = [withoutRepeatedSentences(quoted?.instructions || ''), quoted?.cooler].filter(Boolean).join(' ');
           return {
             line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
             name: group.lines.map((item) => item.name).join(', ').toLowerCase(),
@@ -370,7 +371,7 @@ export default function Bag() {
                       </View>
                       <Text style={leftNote}>
                         {[
-                          quote?.groups?.find((item) => item.farmId === group.farmId)?.instructions,
+                          withoutRepeatedSentences(quote?.groups?.find((item) => item.farmId === group.farmId)?.instructions || ''),
                           quote?.groups?.find((item) => item.farmId === group.farmId)?.cooler,
                         ].filter(Boolean).join(' ')}
                       </Text>

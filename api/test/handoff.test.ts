@@ -6,6 +6,7 @@ import {
   cutoffLine,
   legacyHandoff,
   methodInstructions,
+  withoutRepeatedSentences,
   parseHandoff,
   shopperLine,
 } from '../src/handoff.ts';
@@ -23,6 +24,26 @@ test('an old farm still means farm stand and home delivery', () => {
   assert.equal(handoff.home_delivery.on, true);
   assert.equal(chooseMethod({ handoff, fulfillment: 'delivery' }).id, 'home_delivery');
   assert.equal(chooseMethod({ handoff, asked: 'market_hub', fulfillment: 'pickup' }).id, 'farm_stand');
+});
+
+test('a pickup note that already names the address does not say it twice', () => {
+  const line = methodInstructions('farm_stand', legacyHandoff({
+    offers_pickup: 1,
+    pickup_summary: 'sat',
+    pickup_address: '120 e bench rd, santaquin',
+    pickup_spot: 'saturday and sunday, 9 am to 1 pm, at the shed. 120 e bench rd, santaquin. bring a box or use ours.',
+  }));
+  assert.equal(line, 'sat. 120 e bench rd, santaquin. saturday and sunday, 9 am to 1 pm, at the shed. bring a box or use ours.');
+  assert.equal(line.split('120 e bench rd').length, 2);
+  const willow = methodInstructions('farm_stand', legacyHandoff({
+    offers_pickup: 1,
+    pickup_summary: 'sat',
+    pickup_address: '4100 s 1700 w, spanish fork',
+    pickup_spot: 'saturday at the stand, end of the lane. 4100 s 1700 w, spanish fork. 9 am to noon.',
+  }));
+  assert.equal(willow.split('4100 s 1700 w').length, 2);
+  const bee = withoutRepeatedSentences('fri. 40 w utah ave, payson. friday, 10 am to 4 pm, side door on utah ave. 40 w utah ave, payson.');
+  assert.equal(bee, 'fri. 40 w utah ave, payson. friday, 10 am to 4 pm, side door on utah ave.');
 });
 
 test('raw milk cannot ride along on a porch drop or a delivery', () => {

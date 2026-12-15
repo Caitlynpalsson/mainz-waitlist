@@ -211,5 +211,22 @@ function on(value: unknown): boolean {
 }
 
 function join(parts: string[]): string {
-  return parts.map((part) => part.trim()).filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
+  return withoutRepeatedSentences(parts.map((part) => part.trim()).filter(Boolean).join('. ').replace(/\s+/g, ' ').trim());
+}
+
+/** Drop a sentence that already appeared, so a note that repeats the address does not say it twice. */
+export function withoutRepeatedSentences(line: string): string {
+  const trimmed = line.trim();
+  const ended = trimmed.endsWith('.');
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const part of trimmed.split(/\.\s+/)) {
+    const clean = part.replace(/\.+$/, '').trim();
+    const key = clean.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(clean);
+  }
+  const out = kept.join('. ');
+  return ended && out ? `${out}.` : out;
 }
