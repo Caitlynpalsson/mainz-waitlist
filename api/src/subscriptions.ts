@@ -287,8 +287,13 @@ export function showOnPickup(sub: ShareSub, offer: ShareOffer, now: Date): boole
 export type PickupGroup = {
   date: string;
   cycle: string;
-  rows: { name: string; item: string; unit: string; qty: number; status: string; publicId: string }[];
+  rows: { name: string; item: string; unit: string; qty: number; status: string; publicId: string; offerId: number }[];
 };
+
+/** People who get this pickup. Paused, skipped, and cancelled shares are out. */
+export function countsTowardShare(status: string): boolean {
+  return status === 'active' || status === 'cancels after this delivery';
+}
 
 export function subscriberGroups(offers: ShareOffer[], subs: ShareSub[], now: Date): PickupGroup[] {
   const groups = new Map<string, PickupGroup>();
@@ -304,6 +309,7 @@ export function subscriberGroups(offers: ShareOffer[], subs: ShareSub[], now: Da
       qty: sub.qty,
       status: subscriberStatus(sub, offer, now),
       publicId: sub.publicId,
+      offerId: offer.id,
     });
     groups.set(cycle, group);
   }

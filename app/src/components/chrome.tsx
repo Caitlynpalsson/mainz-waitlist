@@ -49,7 +49,7 @@ export function Shell({
   const tabBarHeight = tabs ? 64 + Math.max(safe, 12) : 0;
   const dockSpace = !desktop && dock ? 92 : 0;
   const installSpace = installBar ? 84 : 0;
-  const bottomPad = (tabs ? tabBarHeight + 12 : 32 + safe) + (dock ? dockSpace + 12 : 0) + installSpace;
+  const bottomPad = (tabs ? tabBarHeight + 24 : 32 + safe) + (dock ? dockSpace + 12 : 0) + installSpace;
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -203,9 +203,9 @@ function BarHeader({ title, mark = false }: { title: string; mark?: boolean }) {
           <Logo size={15} />
           <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.navy }}>{title}</Text>
         </View>
-      ) : (
+      ) : title ? (
         <Text style={{ flex: 1, textAlign: 'center', fontFamily: 'Inter', fontSize: 16, fontWeight: '600', letterSpacing: -0.2, color: colors.navy }}>{title}</Text>
-      )}
+      ) : <View style={{ flex: 1 }} />}
       <View style={{ width: 44 }} />
     </View>
   );

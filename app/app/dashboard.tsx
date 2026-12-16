@@ -283,7 +283,7 @@ export default function Dashboard() {
 
   if (demo === true || (demo === null && previewHost)) {
     return (
-      <Shell top="bar" title="your farm desk">
+      <Shell top="bar" title="">
         <View style={{ paddingHorizontal: space.l, paddingTop: desktop ? space.xl : space.l, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
           <SubscriptionDesk
             standalone
@@ -561,7 +561,7 @@ const progressCard = { width: '100%' as const, marginTop: 24, backgroundColor: p
 
 const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { key: string; label: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
   { id: 'farm_stand', title: 'farm stand', subtitle: 'shoppers stop by during set hours', fields: [
-    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am–1pm', value: (row) => row.farm_stand.hours },
+    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am to 1pm', value: (row) => row.farm_stand.hours },
     { key: 'address', label: 'farm address', placeholder: '4100 S 1700 W, Spanish Fork', value: (row) => row.farm_stand.address },
     { key: 'note', label: 'directions for shoppers', placeholder: 'end of the lane, past the red barn', value: (row) => row.farm_stand.note },
   ] },
@@ -570,13 +570,13 @@ const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { 
     { key: 'note', label: 'how do shoppers get in?', placeholder: 'code is on the lid', value: (row) => row.self_serve.note },
   ] },
   { id: 'host_drop', title: 'porch drop', subtitle: 'a neighbor host, in a set window', fields: [
-    { key: 'window', label: 'drop day and window', placeholder: 'wed 2–6 pm', value: (row) => row.host_drop.window },
+    { key: 'window', label: 'drop day and window', placeholder: 'wed 2 to 6 pm', value: (row) => row.host_drop.window },
     { key: 'site', label: 'host area', placeholder: 'Orem, Lakeview', value: (row) => row.host_drop.site },
     { key: 'address', label: 'address, hidden until they order', placeholder: 'shown after the order', value: (row) => row.host_drop.address },
   ] },
   { id: 'market_hub', title: 'market or lot', subtitle: 'a booth or a parking-lot meetup', fields: [
     { key: 'name', label: 'where', placeholder: 'Provo Farmers Market, booth 12', value: (row) => row.market_hub.name },
-    { key: 'hours', label: 'day and time', placeholder: 'sat 9am–1pm', value: (row) => row.market_hub.hours },
+    { key: 'hours', label: 'day and time', placeholder: 'sat 9am to 1pm', value: (row) => row.market_hub.hours },
     { key: 'note', label: 'booth or truck', placeholder: 'look for the white tent', value: (row) => row.market_hub.note },
   ] },
   { id: 'home_delivery', title: 'home delivery', subtitle: 'you bring it to their door', fields: [

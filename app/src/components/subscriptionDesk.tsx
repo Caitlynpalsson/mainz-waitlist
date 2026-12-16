@@ -11,7 +11,7 @@ import {
   type FarmerView,
   type OfferCard,
 } from '../lib/subscriptionClient';
-import type { PickupChoice, PickupGroup } from '../../../api/src/subscriptions';
+import { countsTowardShare, subscribeLine, type PickupChoice, type PickupGroup } from '../../../api/src/subscriptions';
 import { color, radius, space, type as typeScale } from '../theme';
 
 const EMPTY = { item: '', description: '', unit: 'dozen', price: '', cadence: 'weekly', spotCap: '20', choice: 0 };
@@ -41,7 +41,7 @@ export function SubscriptionDesk({
     { id: 'farm_stand', day: 'sat', label: 'sat · the farm' },
     { id: 'home_delivery', day: 'wed', label: 'wed · delivery' },
   ];
-  useScrollForm(open, 'subscription-offer-form');
+  useScrollForm(open, 'subscription-offer-submit');
 
   async function refresh() {
     if (demo === null) return;
@@ -133,12 +133,15 @@ export function SubscriptionDesk({
       <Text style={section}>your subscriptions</Text>
       <Text style={helper}>shoppers pay automatically each week. you just pack and hand off.</Text>
       {(view?.offers || []).map((offer) => {
-        const filled = Math.max(0, offer.spotCap - offer.spotsLeft);
+        const packing = packingFor(view?.pickups || [], offer.id);
+        const filled = packing.length;
+        const left = Math.max(0, offer.spotCap - filled);
         const width = offer.spotCap > 0 ? Math.min(100, (filled / offer.spotCap) * 100) : 0;
+        const shareLine = subscribeLine({ ...offer, spotsLeft: left });
         return (
           <View key={offer.id} style={card}>
             <Text style={foodName}>{offer.item}</Text>
-            <Text style={helperLeft}>{offer.line}</Text>
+            <Text style={helperLeft}>{shareLine}</Text>
             <Text style={helperLeft}>{offer.pickupLabel}{offer.paused ? ' · paused' : ''}</Text>
             <View style={barTrack}>
               <View style={{ width: `${width}%`, height: 8, borderRadius: radius.control, backgroundColor: color.navy }} />
@@ -168,7 +171,7 @@ export function SubscriptionDesk({
             ))}
           </View>
           <PillField label="spot cap" value={form.spotCap} onChangeText={(spotCap) => setForm({ ...form, spotCap })} placeholder="20" keyboardType="number-pad" />
-          <View style={{ marginTop: space.m }}>
+          <View nativeID="subscription-offer-submit" style={{ marginTop: space.m }}>
             <PrimaryButton label={busy ? 'saving…' : 'save subscription'} disabled={busy} onPress={() => { void publish(); }} />
           </View>
         </View>
@@ -201,8 +204,13 @@ export function SubscriptionDesk({
   );
 }
 
+function packingFor(pickups: PickupGroup[], offerId: number) {
+  const upcoming = pickups[0];
+  return (upcoming?.rows || []).filter((row) => row.offerId === offerId && countsTowardShare(row.status));
+}
+
 function PackDay({ pickup }: { pickup: PickupGroup }) {
-  const packing = pickup.rows.filter((row) => row.status !== 'skip next' && row.status !== 'paused' && row.status !== 'canceled');
+  const packing = pickup.rows.filter((row) => countsTowardShare(row.status));
   const totals = packTotals(packing);
   return (
     <View style={{ marginTop: space.xl }}>

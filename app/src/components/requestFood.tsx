@@ -18,7 +18,7 @@ export function RequestFood({ prominent = false }: { prominent?: boolean }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const show = open || prominent;
-  useScrollForm(show, 'request-food-form');
+  useScrollForm(show, 'request-submit');
 
   async function submit() {
     if (demo === null) return;
@@ -42,7 +42,7 @@ export function RequestFood({ prominent = false }: { prominent?: boolean }) {
   }
 
   return (
-    <View nativeID="request-food-form" style={{ width: '100%', maxWidth: 460, alignSelf: 'center', marginTop: space.l }}>
+    <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center', marginTop: space.l }}>
       <Pressable accessibilityRole="button" onPress={() => setOpen((value) => !value)} style={{ minHeight: 48, justifyContent: 'center' }}>
         <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, fontWeight: '600', color: color.navy, textAlign: 'center' }}>can't find it? request it</Text>
       </Pressable>
@@ -66,7 +66,7 @@ export function RequestFood({ prominent = false }: { prominent?: boolean }) {
             <View style={[box, subscribe ? boxOn : null]} />
             <Text style={{ flex: 1, fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: color.navy }}>i'd subscribe if a farm offers this</Text>
           </Pressable>
-          <View style={{ marginTop: space.m }}>
+          <View nativeID="request-submit" style={{ marginTop: space.m }}>
             <PrimaryButton label={busy ? 'saving…' : 'send the request'} disabled={busy || demo === null} onPress={() => { void submit(); }} />
           </View>
         </View>

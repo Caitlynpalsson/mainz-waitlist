@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js';
+import { loadStripe, type Stripe, type StripeElements, type StripeElementsOptionsMode } from '@stripe/stripe-js';
 import { Shell } from '../src/components/chrome';
 import { Wrap } from '../src/components/ui';
 import { TurnstileField } from '../src/components/SiteExtras';
@@ -186,17 +186,13 @@ export default function CheckoutPage() {
           currency: 'usd',
           appearance,
           loader: 'never',
-          allowedPaymentMethodTypes: ['card'],
-          excludedPaymentMethodTypes: ['klarna', 'cashapp', 'amazon_pay', 'us_bank_account', 'link'],
-          paymentMethodOptions: {
-            link: { setup_future_usage: 'none' },
-          },
-        });
+          paymentMethodTypes: ['card'],
+        } as StripeElementsOptionsMode);
         const express = elements.create('expressCheckout', {
           buttonHeight: 48,
           buttonType: { applePay: 'buy', googlePay: 'buy' },
           layout: { maxColumns: 1, maxRows: 3 },
-          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'auto', amazonPay: 'never', klarna: 'never' },
+          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'never', amazonPay: 'never', klarna: 'never' },
           emailRequired: true,
           phoneNumberRequired: true,
           billingAddressRequired: true,
@@ -212,24 +208,6 @@ export default function CheckoutPage() {
         });
         express.mount('#express-checkout');
         mounted.push(express);
-        const link = elements.create('linkAuthentication', {
-          defaultValues: { email: contactRef.current.email },
-        });
-        let linkEdited = false;
-        link.on('change', (event) => {
-          if (!linkEdited && event.empty) return;
-          linkEdited = true;
-          if (dead) return;
-          const next = event.value.email;
-          setEmail(next);
-          const current = contactRef.current;
-          store.setCustomer(current.name, next, current.phone);
-        });
-        link.on('loaderror', () => { if (!dead) setLinkDown(true); });
-        link.on('focus', () => revealField('checkout-email', null, window.innerWidth < 960));
-        link.mount('#link-authentication');
-        linkRef.current = link;
-        mounted.push(link);
         const payment = elements.create('payment', {
           layout: { type: 'accordion', defaultCollapsed: false, radios: 'if_multiple', spacedAccordionItems: false },
           paymentMethodOrder: ['card'],
@@ -245,6 +223,28 @@ export default function CheckoutPage() {
           return;
         }
         mounted.push(payment);
+        try {
+          const link = elements.create('linkAuthentication', {
+            defaultValues: { email: contactRef.current.email },
+          });
+          let linkEdited = false;
+          link.on('change', (event) => {
+            if (!linkEdited && event.empty) return;
+            linkEdited = true;
+            if (dead) return;
+            const next = event.value.email;
+            setEmail(next);
+            const current = contactRef.current;
+            store.setCustomer(current.name, next, current.phone);
+          });
+          link.on('loaderror', () => { if (!dead) setLinkDown(true); });
+          link.on('focus', () => revealField('checkout-email', null, window.innerWidth < 960));
+          link.mount('#link-authentication');
+          linkRef.current = link;
+          mounted.push(link);
+        } catch {
+          if (!dead) setLinkDown(true);
+        }
         payRef.current = { stripe, elements };
         if (amountRef.current !== amount) elements.update({ amount: amountRef.current });
         setNote('');

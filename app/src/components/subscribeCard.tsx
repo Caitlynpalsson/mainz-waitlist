@@ -51,8 +51,8 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
   const [qty, setQty] = useState(1);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const formId = `subscribe-form-${offer.id}`;
-  useScrollForm(open, formId);
+  const submitId = `subscribe-submit-${offer.id}`;
+  useScrollForm(open, submitId);
   const full = offer.gate === 'full' || (offer.spotsLeft < 1 && offer.gate !== 'offered' && offer.gate !== 'already' && offer.gate !== 'waiting');
   const waiting = offer.gate === 'waiting';
   const quietState = offer.paused || offer.gate === 'already' || waiting;
@@ -93,7 +93,7 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
       {quietState ? <Text style={stateLine}>{label}.</Text> : (
         <>
           {open ? (
-            <View nativeID={formId} style={{ marginTop: space.s }}>
+            <View style={{ marginTop: space.s }}>
               <PillField label="your name" value={name} onChangeText={setName} autoComplete="name" />
               <PillField label="email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
               {full ? null : (
@@ -101,7 +101,7 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
                   <Qty value={qty} onChange={(next) => setQty(Math.max(1, Math.min(12, next)))} />
                 </View>
               )}
-              <View style={{ marginTop: space.m }}>
+              <View nativeID={submitId} style={{ marginTop: space.m }}>
                 <PrimaryButton label={busy ? 'saving…' : label} disabled={busy} onPress={() => { void submit(); }} />
               </View>
             </View>

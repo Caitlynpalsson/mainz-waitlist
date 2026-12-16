@@ -41,9 +41,14 @@ export function DemoChip() {
 export function useScrollForm(open: boolean, id: string) {
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
-    const timer = setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, 40);
-    return () => clearTimeout(timer);
+    const scroll = () => {
+      document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+    const frame = requestAnimationFrame(scroll);
+    const timer = setTimeout(scroll, 280);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [open, id]);
 }

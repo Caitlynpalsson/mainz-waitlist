@@ -15,6 +15,7 @@ import {
 import {
   bagLeft,
   cancelSub,
+  countsTowardShare,
   cycleKey,
   isSubscriptionStripeEvent,
   readSubscriptionEvent,
@@ -98,6 +99,9 @@ test('farmer list groups the pickup with name, item, qty, and status', () => {
   assert.equal(groups[0].rows[0].qty, 1);
   assert.equal(groups[0].rows[0].status, 'skip next');
   assert.equal(subscriberStatus(subs[1], offers[0], NOW), 'active');
+  const packing = groups[0].rows.filter((row) => countsTowardShare(row.status));
+  assert.equal(packing.length, 7);
+  assert.equal(groups[0].rows.length - packing.length, 1);
 });
 
 test('stripe subscription checkout stays in test mode and can pay the farm', () => {
