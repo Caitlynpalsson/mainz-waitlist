@@ -11,7 +11,7 @@ import {
   type FarmerView,
   type OfferCard,
 } from '../lib/subscriptionClient';
-import { countsTowardShare, subscribeLine, type PickupChoice, type PickupGroup } from '../../../api/src/subscriptions';
+import { countsTowardShare, type PickupChoice, type PickupGroup } from '../../../api/src/subscriptions';
 import { color, radius, space, type as typeScale } from '../theme';
 
 const EMPTY = { item: '', description: '', unit: 'dozen', price: '', cadence: 'weekly', spotCap: '20', choice: 0 };
@@ -133,15 +133,12 @@ export function SubscriptionDesk({
       <Text style={section}>your subscriptions</Text>
       <Text style={helper}>shoppers pay automatically each week. you just pack and hand off.</Text>
       {(view?.offers || []).map((offer) => {
-        const packing = packingFor(view?.pickups || [], offer.id);
-        const filled = packing.length;
-        const left = Math.max(0, offer.spotCap - filled);
+        const filled = Math.max(0, offer.spotCap - offer.spotsLeft);
         const width = offer.spotCap > 0 ? Math.min(100, (filled / offer.spotCap) * 100) : 0;
-        const shareLine = subscribeLine({ ...offer, spotsLeft: left });
         return (
           <View key={offer.id} style={card}>
             <Text style={foodName}>{offer.item}</Text>
-            <Text style={helperLeft}>{shareLine}</Text>
+            <Text style={helperLeft}>{offer.line}</Text>
             <Text style={helperLeft}>{offer.pickupLabel}{offer.paused ? ' · paused' : ''}</Text>
             <View style={barTrack}>
               <View style={{ width: `${width}%`, height: 8, borderRadius: radius.control, backgroundColor: color.navy }} />
@@ -202,11 +199,6 @@ export function SubscriptionDesk({
       {note ? <Text style={helper}>{note}</Text> : null}
     </View>
   );
-}
-
-function packingFor(pickups: PickupGroup[], offerId: number) {
-  const upcoming = pickups[0];
-  return (upcoming?.rows || []).filter((row) => row.offerId === offerId && countsTowardShare(row.status));
 }
 
 function PackDay({ pickup }: { pickup: PickupGroup }) {

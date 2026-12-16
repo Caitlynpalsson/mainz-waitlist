@@ -281,7 +281,7 @@ async function joinWaitlist(env: ShareEnv, body: Record<string, unknown>): Promi
   const name = String(body.name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!emailOk(email)) throw new HttpError('add an email.');
   const packed = await loadOfferShares(env, offer.id);
-  if (spotsLeft(offer.spotCap, packed.subs, packed.waitlist, offer.id, new Date()) > 0 && !offer.paused) {
+  if (spotsLeft(offer, packed.subs, new Date()) > 0 && !offer.paused) {
     throw new HttpError('a spot is open. subscribe instead.');
   }
   await env.DB.prepare(

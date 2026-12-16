@@ -193,10 +193,13 @@ export function holdsSpot(sub: Pick<ShareSub, 'status' | 'cancelAtEnd' | 'create
   return false;
 }
 
-export function spotsLeft(cap: number, subs: ShareSub[], waitlist: ShareWait[], offerId: number, now: Date): number {
-  const held = subs.filter((sub) => sub.offerId === offerId && holdsSpot(sub, now)).length;
-  const offered = waitlist.filter((row) => row.offerId === offerId && row.status === 'offered').length;
-  return Math.max(0, cap - held - offered);
+/** Sample subscribers plus an active shopper. Paused, skipped, and cancelled shares are out. A waitlist hold is not a filled spot. */
+export function filledSpots(offer: ShareOffer, subs: ShareSub[], now: Date): number {
+  return subs.filter((sub) => sub.offerId === offer.id && countsTowardShare(subscriberStatus(sub, offer, now))).length;
+}
+
+export function spotsLeft(offer: ShareOffer, subs: ShareSub[], now: Date): number {
+  return Math.max(0, offer.spotCap - filledSpots(offer, subs, now));
 }
 
 export type SubscribeGate = 'paused' | 'already' | 'offered' | 'waiting' | 'full' | 'open';
@@ -210,7 +213,7 @@ export function subscribeGate(offer: ShareOffer, subs: ShareSub[], waitlist: Sha
   if (offered) return 'offered';
   const waiting = waitlist.find((row) => row.offerId === offer.id && row.status === 'waiting' && row.email === who);
   if (who && waiting) return 'waiting';
-  if (spotsLeft(offer.spotCap, subs, waitlist, offer.id, now) < 1) return 'full';
+  if (spotsLeft(offer, subs, now) < 1) return 'full';
   return 'open';
 }
 
@@ -424,7 +427,7 @@ function whenFor(id: HandoffId, handoff: HandoffBits): string {
 }
 
 export function publicOffer(offer: ShareOffer, subs: ShareSub[], waitlist: ShareWait[], now: Date) {
-  const left = spotsLeft(offer.spotCap, subs, waitlist, offer.id, now);
+  const left = spotsLeft(offer, subs, now);
   return {
     id: offer.id,
     farmId: offer.farmId,

@@ -42,7 +42,7 @@ export function useScrollForm(open: boolean, id: string) {
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
     const scroll = () => {
-      document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      document.getElementById(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     const frame = requestAnimationFrame(scroll);
     const timer = setTimeout(scroll, 280);

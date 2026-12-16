@@ -50,11 +50,11 @@ test('87 farms egg card matches the sample line and east bench is full', () => {
   const offers = sampleOffers();
   const subs = sampleSubscribers();
   const eggs = offers[0];
-  const left = spotsLeft(eggs.spotCap, subs, [], eggs.id, NOW);
+  const left = spotsLeft(eggs, subs, NOW);
   assert.equal(left, 12);
   assert.equal(subscribeLine({ ...eggs, spotsLeft: left }), 'a dozen eggs every week, $7. 12 of 20 spots left.');
   const bench = offers[1];
-  assert.equal(spotsLeft(bench.spotCap, subs, [], bench.id, NOW), 0);
+  assert.equal(spotsLeft(bench, subs, NOW), 0);
   assert.equal(subscribeGate(bench, subs, [], 'new@example.com', NOW), 'full');
   assert.equal(subscribeGate(eggs, subs, [], 'new@example.com', NOW), 'open');
   const waiting = [{ id: 1, offerId: bench.id, email: 'caty@example.com', name: 'caty', status: 'waiting' as const, createdAt: '2026-12-02T00:00:00Z' }];
@@ -72,6 +72,22 @@ test('subscribers are reserved before bag stock, and a skip is not', () => {
   assert.equal(cycleKey(NOW, 'weekly', 'sat'), '2026-12-19');
 });
 
+test('cancelling the demo sub puts 12 spots back on the card and the desk', () => {
+  const offer = sampleOffers()[0];
+  const subs = sampleSubscribers().filter((sub) => sub.offerId === offer.id);
+  const demo = { ...subs[0], id: 100, publicId: 'sh_demo', email: 'caty@example.com', name: 'caty' };
+  const joined = [...subs, demo];
+  assert.equal(spotsLeft(offer, joined, NOW), 11);
+  const cancelled = cancelSub(joined, [{
+    id: 1, offerId: offer.id, email: 'next@example.com', name: 'next', status: 'waiting', createdAt: '2026-12-02T00:00:00Z',
+  }], offer, demo.publicId);
+  assert.equal(cancelled.waitlist[0].status, 'offered');
+  assert.equal(spotsLeft(offer, cancelled.subs, NOW), 12);
+  const packing = subscriberGroups([offer], cancelled.subs, NOW)[0].rows.filter((row) => countsTowardShare(row.status));
+  assert.equal(packing.length, 8);
+  assert.equal(offer.spotCap - packing.length, spotsLeft(offer, cancelled.subs, NOW));
+});
+
 test('cancel offers the oldest waiting email and only once', () => {
   const offer = sampleOffers()[1];
   const subs = sampleSubscribers().filter((sub) => sub.offerId === offer.id);
@@ -82,7 +98,7 @@ test('cancel offers the oldest waiting email and only once', () => {
   const first = cancelSub(subs, waitlist, offer, subs[0].publicId);
   assert.equal(first.mail?.to, 'first@example.com');
   assert.equal(first.waitlist.find((row) => row.email === 'first@example.com')?.status, 'offered');
-  assert.equal(spotsLeft(offer.spotCap, first.subs, first.waitlist, offer.id, NOW), 0);
+  assert.equal(spotsLeft(offer, first.subs, NOW), 1);
   const again = cancelSub(first.subs, first.waitlist, offer, subs[0].publicId);
   assert.equal(again.changed, false);
   assert.equal(again.mail, null);
