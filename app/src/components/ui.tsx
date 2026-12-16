@@ -10,7 +10,7 @@ import { IconHeart, IconPin, IconTruck } from './icons';
 export function Wrap({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const { desktop } = useLayout();
   return (
-    <View style={[{ width: '100%', paddingHorizontal: desktop ? 40 : 20 }, style]}>
+    <View style={[{ width: '100%', paddingHorizontal: desktop ? 48 : 24 }, style]}>
       <View style={{ width: '100%', maxWidth: 1120, alignSelf: 'center' }}>{children}</View>
     </View>
   );
@@ -108,19 +108,18 @@ export function Pill({
   small?: boolean;
 }) {
   const style: ViewStyle = {
-    height: small ? 32 : 36,
-    paddingHorizontal: small ? 10 : 14,
+    height: 40,
+    paddingHorizontal: 16,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: on ? colors.navy : cream ? colors.cream : colors.hair,
-    backgroundColor: on ? colors.navy : cream ? colors.cream : colors.white,
+    borderWidth: 0,
+    backgroundColor: on ? colors.navy : colors.cream,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   };
   const text = (
-    <Text style={{ fontFamily: 'Inter', fontSize: small ? 10.5 : 12, fontWeight: on ? '600' : '500', color: on ? colors.white : colors.navy }}>
+    <Text style={{ fontFamily: 'Inter', fontSize: 14, lineHeight: 20, fontWeight: '600', color: on ? colors.white : colors.navy }}>
       {label}
     </Text>
   );
@@ -193,7 +192,7 @@ export function CircleButton({ children, onPress, label }: { children: ReactNode
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: colors.hair, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.hair, alignItems: 'center', justifyContent: 'center' }}
     >
       {children}
     </Pressable>
@@ -207,17 +206,16 @@ export function PrimaryButton({ label, onPress, disabled = false }: { label: str
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 52,
+        minHeight: 48,
         borderRadius: 999,
-        backgroundColor: colors.navy,
+        backgroundColor: disabled ? colors.hair : pressed ? '#121C36' : colors.navy,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
-        paddingHorizontal: 18,
+        paddingHorizontal: 24,
         paddingVertical: 12,
       })}
     >
-      <Text style={{ fontFamily: 'Inter', color: colors.white, fontSize: 13.5, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
+      <Text style={{ fontFamily: 'Inter', color: disabled ? colors.gray : colors.white, fontSize: 16, lineHeight: 24, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }

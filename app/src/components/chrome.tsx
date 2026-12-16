@@ -24,6 +24,7 @@ export function Shell({
   mark = false,
   onScroll,
   hideOverlay,
+  hideNav = false,
   children,
 }: {
   nav?: NavKey;
@@ -37,13 +38,14 @@ export function Shell({
   mark?: boolean;
   onScroll?: (y: number) => void;
   hideOverlay?: boolean;
+  hideNav?: boolean;
   children: ReactNode;
 }) {
   const { desktop } = useLayout();
   const insets = useSafeAreaInsets();
   const installBar = useInstallBar();
   const tabs = !desktop && showTabs && !!tab;
-  const tabBarHeight = tabs ? 8 + 56 + Math.max(insets.bottom, 12) : 0;
+  const tabBarHeight = tabs ? 64 + Math.max(insets.bottom, 12) : 0;
   const dockSpace = !desktop && dock ? 92 : 0;
   const installSpace = installBar ? 84 : 0;
   const bottomPad = (tabBarHeight ? tabBarHeight + 12 : 32 + insets.bottom) + (dock ? dockSpace + 12 : 0) + installSpace;
@@ -53,7 +55,7 @@ export function Shell({
       behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
     >
     <View style={{ flex: 1, backgroundColor: colors.white }}>
-      {desktop ? <DesktopNav current={nav} /> : null}
+      {desktop && !hideNav ? <DesktopNav current={nav} /> : null}
       {!desktop && top === 'browse' ? <MobileBrowseHeader /> : null}
       {!desktop && top === 'bar' ? <BarHeader title={title || ''} mark={mark} /> : null}
       {sticky ? (
@@ -65,11 +67,8 @@ export function Shell({
           backgroundColor: colors.white,
           alignItems: 'stretch',
           zIndex: 5,
-          shadowColor: '#14213D',
-          shadowOpacity: 0.08,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 2 },
-          elevation: 3,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.hair,
         }}>
           {sticky}
         </View>
@@ -216,7 +215,7 @@ export function CircleBack() {
       accessibilityLabel="back"
       onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       hitSlop={6}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: colors.hair, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.hair, alignItems: 'center', justifyContent: 'center' }}
     >
       <IconChevron left />
     </Pressable>
@@ -233,17 +232,17 @@ function TabBar({ current }: { current: TabKey }) {
     { key: 'you', label: 'you', icon: <IconPerson color={current === 'you' ? colors.navy : colors.gray} />, href: '/you' },
   ];
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: Math.max(insets.bottom, 12), paddingTop: 8, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hair, flexDirection: 'row', justifyContent: 'space-around' }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hair, flexDirection: 'row', justifyContent: 'space-around' }}>
       {items.map((item) => (
-        <Pressable key={item.key} onPress={() => router.push(item.href)} style={{ width: 72, height: 56, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+        <Pressable key={item.key} onPress={() => router.push(item.href)} style={{ width: 72, height: 64, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          {current === item.key ? <View style={{ position: 'absolute', top: 0, width: 24, height: 4, borderRadius: 999, backgroundColor: colors.peri }} /> : null}
           <View>
             {item.icon}
             {item.key === 'bag' && lines.length ? (
               <View style={{ position: 'absolute', top: -4, right: -8 }}><Badge n={lines.length} /></View>
             ) : null}
           </View>
-          <Text style={{ fontFamily: 'Inter', fontSize: 10, fontWeight: '500', color: current === item.key ? colors.navy : colors.gray }}>{item.label}</Text>
-          {current === item.key ? <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: colors.navy }} /> : <View style={{ height: 4 }} />}
+          <Text style={{ fontFamily: 'Inter', fontSize: 12, lineHeight: 16, fontWeight: '600', color: current === item.key ? colors.navy : colors.gray }}>{item.label}</Text>
         </Pressable>
       ))}
     </View>

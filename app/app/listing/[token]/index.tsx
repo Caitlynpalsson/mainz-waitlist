@@ -9,11 +9,11 @@ import { api } from '../../../src/lib/api';
 import { colors, useLayout } from '../../../src/theme';
 import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, displaySentences, displayTown, draftDisplayPrice, listingClaimFinished, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
 import { dollars } from '../../../src/lib/money';
-import { FarmOnboarding, TextUsLine, nextOnboardingStep, prevOnboardingStep, type OnboardingAnswers } from '../../../src/components/farmOnboarding';
+import { FarmOnboarding, nextOnboardingStep, prevOnboardingStep, type OnboardingAnswers } from '../../../src/components/farmOnboarding';
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
-import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, SHOPPER_PREVIEW_HEADING, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
+import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
 import { PhotoTask, SetupTaskFrame, keyboardFocus, useKeyboardFocusRing } from '../../../src/components/setupTask';
 import { prepareFarmerPhoto } from '../../../src/lib/uploadPhoto';
 import { SetupGuide } from '../../../src/components/SetupGuide';
@@ -405,6 +405,7 @@ export default function ListingApproval() {
     <Shell
       top="none"
       sticky={null}
+      hideNav={!!(showPageSetup || step || photoTask || approvalTask)}
     >
       <Wrap style={{ paddingTop: showPageSetup ? (desktop ? 20 : 8) : (desktop ? 48 : 28) }}>
         {step ? (
@@ -591,23 +592,15 @@ export default function ListingApproval() {
         {!step && preview && data && approvalTask ? (
           <SetupTaskFrame title={APPROVAL_TASK_TITLE} subtitle={APPROVAL_TASK_LINE} onBack={backToSetup} onDone={finishTask} />
         ) : null}
-        {!step && preview && data && !photoTask && !approvalTask ? (
+        {!step && preview && data && !photoTask && !approvalTask && showPageSetup ? (
+          <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>{guideNode}</View>
+        ) : null}
+        {!step && preview && data && !photoTask && !approvalTask && !showPageSetup ? (
           <>
-            {showPageSetup ? guideNode : null}
-            {showPageSetup ? null : <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
+            <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
               <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 32, marginBottom: 10 }}>
                 <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
                   {searchOpen ? null : <ProductSearchIcon onPress={() => setSearchOpen(true)} />}
-                </View>
-                <View style={{ opacity: sheet || down || guideOpen ? 0 : 1 }} pointerEvents={sheet || down || guideOpen ? 'none' : 'auto'}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="this is my farm"
-                    onPress={() => { setOff(false); setDown(false); setSheet(false); setFormError(''); setGuide(true); }}
-                    style={confirmPill}
-                  >
-                    <Text style={confirmText}>this is my farm</Text>
-                  </Pressable>
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -633,7 +626,6 @@ export default function ListingApproval() {
                 <View style={banner}>
                   <Text style={bannerTitle}>made with love for {data.farmName.toLowerCase()}</Text>
                   <Text style={bannerBody}>we built this page for you from your website. it's yours. tap to make it official, change anything, or take it down anytime.</Text>
-                  <TextUsLine style={bannerTextUs} />
                   <View style={{ marginTop: 16, width: '100%', maxWidth: 320, opacity: guideOpen ? 0 : 1 }} pointerEvents={guideOpen ? 'none' : 'auto'}>
                     <PrimaryButton label="this is my farm" disabled={busy} onPress={() => setGuide(true)} />
                   </View>
@@ -654,14 +646,8 @@ export default function ListingApproval() {
                 </View>
               ) : null}
               {data.isSample ? <Text style={quiet}>sample. this farm is made up.</Text> : null}
-            </View>}
-            {showPageSetup ? (
-              <View style={{ marginTop: 28, width: '100%' }}>
-                <View style={{ height: 1, backgroundColor: colors.hair }} />
-                <Text style={shopperHeading}>{SHOPPER_PREVIEW_HEADING}</Text>
-              </View>
-            ) : null}
-            <View style={{ marginTop: showPageSetup ? 16 : desktop ? 48 : 32 }}>
+            </View>
+            <View style={{ marginTop: desktop ? 48 : 32 }}>
               <Grid cols={shopCols} gap={gap}>
                 {searchProducts(data.products, productQuery).map((product) => {
                   const shown = draftDisplayPrice(product, data.priceFixes || []);
