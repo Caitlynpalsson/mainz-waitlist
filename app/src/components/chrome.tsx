@@ -87,7 +87,7 @@ export function Shell({
         </View>
       ) : null}
       <ScrollView
-        style={{ flex: 1, marginBottom: scrollMargin }}
+        style={{ flex: 1, flexShrink: 1, minHeight: 0, marginBottom: scrollMargin, overflow: 'scroll' }}
         contentContainerStyle={{ paddingBottom: bottomPad }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}

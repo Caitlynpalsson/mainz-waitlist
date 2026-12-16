@@ -8,7 +8,7 @@ import { IconChevron, IconPin } from '../src/components/icons';
 import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
-import { digitsZip, pickupChoiceLabel, pickupSpotNote, plainTimeCopy, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
+import { digitsZip, pickupChoiceLabel, plainTimeCopy, shortTown, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
 import { confirmFor, flagUnconfirmedPickup, notedPickup } from '../src/lib/pickupTimesDemo';
 import { withoutRepeatedSentences } from '../../api/src/handoff';
 import { formatFulfillment } from '../../api/src/schedule';
@@ -140,7 +140,7 @@ export default function Bag() {
         const when = groupWhen(group.farmName, group.choice.fulfillment, group.choice.windowLabel, quoted?.pickupOptions, quoted?.cutoff, quote?.route);
         const selected = asPickupOptions(quoted?.pickupOptions || []).find((option) => pickupChoiceLabel(option) === group.choice.windowLabel);
         if (group.choice.fulfillment !== 'delivery' && selected && !(confirmFor(group.farmName, selected)?.confirmed && (confirmFor(group.farmName, selected)?.time || '').trim())) {
-          flagUnconfirmedPickup(group.farmName.toLowerCase(), pickupSpotNote(selected));
+          flagUnconfirmedPickup(selected.name.toLowerCase(), shortTown(selected.address));
         }
         const note = [withoutRepeatedSentences(quoted?.instructions || ''), quoted?.cooler].filter(Boolean).join(' ');
         return {

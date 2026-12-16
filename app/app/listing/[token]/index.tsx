@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Shell } from '../../../src/components/chrome';
 import { FarmBelow } from '../../../src/components/farmBelow';
-import { Cap, FarmAvatar, FoodImage, FulfillmentPills, Grid, PrimaryButton, ShopCard, Wrap, useBoxWidth } from '../../../src/components/ui';
+import { Cap, FarmAvatar, FoodImage, FulfillmentPills, Grid, Pill, PrimaryButton, ShopCard, Wrap, useBoxWidth } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { colors, useLayout } from '../../../src/theme';
 import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, displaySentences, displayTown, draftDisplayPrice, listingClaimFinished, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
@@ -522,10 +522,8 @@ export default function ListingApproval() {
             <PickupTimes farmName={data.farmName} accountId={token} stops={data.pickupStops} pills={data.pickupPreview} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} />
             {query.trim() ? null : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-                {['Eggs', 'Peaches', 'Honey', 'Tomatoes', 'Milk', 'Beef'].filter((name) => !data.products.some((product) => product.name.trim().toLowerCase() === name.toLowerCase())).map((name) => (
-                  <Pressable key={name} accessibilityRole="button" accessibilityLabel={name} onPress={() => setQuery(name.toLowerCase())} style={{ minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', paddingHorizontal: 12, justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: colors.navy }}>{name}</Text>
-                  </Pressable>
+                {['eggs', 'peaches', 'honey', 'tomatoes', 'milk', 'beef'].filter((name) => !data.products.some((product) => product.name.trim().toLowerCase() === name.toLowerCase())).map((name) => (
+                  <Pill key={name} cream label={name} onPress={() => setQuery(name)} />
                 ))}
               </View>
             )}

@@ -55,7 +55,7 @@ export async function prepareFarmerPhoto(): Promise<PreparedPhoto> {
     if (!saved.base64) return { ok: false, reason: 'could not prepare the photo. stock photo kept.' };
     const dataUrl = `data:image/jpeg;base64,${saved.base64}`;
     if (dataUrl.length > PHOTO_RULES.maxStoredChars) {
-      return { ok: false, reason: 'that photo is too heavy to store in this preview. stock photo kept.' };
+      return { ok: false, reason: 'that photo is too big. stock photo kept.' };
     }
     return { ok: true, dataUrl, width: saved.width || asset.width, height: saved.height || asset.height, byteSize };
   } catch {
@@ -71,7 +71,7 @@ async function finishPrepared(jpeg: { dataUrl: string; width: number; height: nu
     return { ok: false, reason: 'looks blurry. stock photo kept.' };
   }
   if (jpeg.dataUrl.length > PHOTO_RULES.maxStoredChars) {
-    return { ok: false, reason: 'that photo is too heavy to store in this preview. stock photo kept.' };
+    return { ok: false, reason: 'that photo is too big. stock photo kept.' };
   }
   return { ok: true, ...jpeg };
 }

@@ -46,7 +46,7 @@ export default function You() {
     setNote('');
     try {
       await api('/api/shoppers', { method: 'POST', body: JSON.stringify({ name, email, rep, turnstile }) });
-      setNote("you're on the list. we won't email you from this preview.");
+      setNote("you're on the list.");
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'try again.');
     } finally {

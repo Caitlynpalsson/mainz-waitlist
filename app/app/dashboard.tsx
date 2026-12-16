@@ -281,17 +281,17 @@ export default function Dashboard() {
 
   return (
     <Shell top="bar" title="your stand">
-      <Wrap style={{ paddingTop: desktop ? 56 : 20, paddingBottom: 120 + (installHeight ? installHeight + 48 : 0) }}>
+      <Wrap style={{ paddingTop: desktop ? 56 : installHeight ? 4 : 20, paddingBottom: 24 + (installHeight ? installHeight : 96) }}>
         <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
           {me ? (
             <>
-              <Text style={farmName}>{me.farm.name.toLowerCase()}</Text>
-              <View style={{ marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: me.farm.active ? polish.sageBg : polish.sand }}>
+              <Text style={[farmName, !desktop && installHeight ? { fontSize: 22, lineHeight: 26 } : null]}>{me.farm.name.toLowerCase()}</Text>
+              <View style={{ marginTop: installHeight && !desktop ? 4 : 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: me.farm.active ? polish.sageBg : polish.sand }}>
                 <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: me.farm.active ? polish.sage : polish.ink2 }}>
                   {me.farm.status === 'approved' ? (me.farm.active ? 'open' : 'approved, still hidden') : 'in review'}
                 </Text>
               </View>
-              <PickupTimes farmName={me.farm.name} accountId={token} kind="farm" stops={me.farm.pickupStops} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} />
+              <PickupTimes farmName={me.farm.name} accountId={token} kind="farm" stops={me.farm.pickupStops} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} compact={!desktop && installHeight > 0} />
               <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: polish.sand, borderRadius: 12, padding: 4, width: '100%' }}>
                 {(['orders', 'payouts', 'setup'] as const).map((item) => (
                   <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: standTab === item }} onPress={() => setStandTab(item)} style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: standTab === item ? polish.card : 'transparent' }}>
@@ -538,7 +538,7 @@ const progressCard = { width: '100%' as const, marginTop: 24, backgroundColor: p
 
 const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { key: string; label: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
   { id: 'farm_stand', title: 'farm stand', subtitle: 'shoppers stop by during set hours', fields: [
-    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am–1pm', value: (row) => row.farm_stand.hours },
+    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am-1pm', value: (row) => row.farm_stand.hours },
     { key: 'address', label: 'farm address', placeholder: '4100 S 1700 W, Spanish Fork', value: (row) => row.farm_stand.address },
     { key: 'note', label: 'directions for shoppers', placeholder: 'end of the lane, past the red barn', value: (row) => row.farm_stand.note },
   ] },
@@ -547,13 +547,13 @@ const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { 
     { key: 'note', label: 'how do shoppers get in?', placeholder: 'code is on the lid', value: (row) => row.self_serve.note },
   ] },
   { id: 'host_drop', title: 'porch drop', subtitle: 'a neighbor host, in a set window', fields: [
-    { key: 'window', label: 'drop day and window', placeholder: 'wed 2–6 pm', value: (row) => row.host_drop.window },
+    { key: 'window', label: 'drop day and window', placeholder: 'wed 2-6 pm', value: (row) => row.host_drop.window },
     { key: 'site', label: 'host area', placeholder: 'Orem, Lakeview', value: (row) => row.host_drop.site },
     { key: 'address', label: 'address, hidden until they order', placeholder: 'shown after the order', value: (row) => row.host_drop.address },
   ] },
   { id: 'market_hub', title: 'market or lot', subtitle: 'a booth or a parking-lot meetup', fields: [
     { key: 'name', label: 'where', placeholder: 'Provo Farmers Market, booth 12', value: (row) => row.market_hub.name },
-    { key: 'hours', label: 'day and time', placeholder: 'sat 9am–1pm', value: (row) => row.market_hub.hours },
+    { key: 'hours', label: 'day and time', placeholder: 'sat 9am-1pm', value: (row) => row.market_hub.hours },
     { key: 'note', label: 'booth or truck', placeholder: 'look for the white tent', value: (row) => row.market_hub.note },
   ] },
   { id: 'home_delivery', title: 'home delivery', subtitle: 'you bring it to their door', fields: [

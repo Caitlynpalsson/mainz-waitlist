@@ -10,7 +10,7 @@ import { api } from '../../src/lib/api';
 import { adminHeaders, useAdminToken } from '../../src/lib/adminAuth';
 import { dollars } from '../../src/lib/money';
 import { colors, useLayout } from '../../src/theme';
-import { readPickupFlags } from '../../src/lib/pickupTimesDemo';
+import { pickupFlagLine, readPickupFlags } from '../../src/lib/pickupTimesDemo';
 
 type Brief = {
   id: number;
@@ -259,7 +259,6 @@ export default function AdminHome() {
     <Shell top="bar" title="admin">
       <Wrap style={{ paddingTop: desktop ? 40 : 12 }}>
         <Cap>admin</Cap>
-        <Text style={lede}>the gate is the worker secret ADMIN_TOKEN. it is not stored in the repo.</Text>
         <TextInput
           value={auth.draft}
           onChangeText={auth.setDraft}
@@ -276,10 +275,9 @@ export default function AdminHome() {
         {error ? <Text style={err}>{error}</Text> : null}
         <View style={[banner, { backgroundColor: colors.cream }]}>
           <Text style={bannerText}>needs pickup time from farm</Text>
-          <Text style={quiet}>these demo flags stay on this phone. they are not in the shared database.</Text>
           {localFlags.length === 0 ? <Text style={quiet}>none yet. flags show when a shopper picks a spot the farm hasn't confirmed.</Text> : null}
           {localFlags.map((flag) => (
-            <Text key={`${flag.farm}-${flag.spot}`} style={small}>{flag.farm} · {flag.spot}</Text>
+            <Text key={`${flag.name}-${flag.town}`} style={small}>{pickupFlagLine(flag)}</Text>
           ))}
         </View>
 
@@ -292,7 +290,7 @@ export default function AdminHome() {
               <View style={banner}>
                 <Text style={bannerText}>needs pickup time from farm</Text>
                 {(data.pickupTimeFlags || []).map((flag) => (
-                  <Text key={`${flag.farm}-${flag.spot}`} style={small}>{flag.farm.toLowerCase()} · {flag.spot}</Text>
+                  <Text key={`${flag.farm}-${flag.spot}`} style={small}>{flag.farm.toLowerCase()} · needs time</Text>
                 ))}
               </View>
             ) : null}
@@ -335,7 +333,7 @@ export default function AdminHome() {
             </View>
             <View style={{ marginTop: 28 }}>
               <Cap>repeat buyers</Cap>
-              <Text style={quiet}>same email or same phone, two or more test orders. there is no shopper account.</Text>
+              <Text style={quiet}>same email or same phone, two or more orders.</Text>
               {data.repeatBuyers.length === 0 ? <Text style={quiet}>none yet.</Text> : null}
               {data.repeatBuyers.map((buyer) => (
                 <View key={`${buyer.email}-${buyer.phone}`} style={card}>
@@ -501,7 +499,6 @@ function phoneText(phone: string): string {
   return `${phone.slice(0, 3)}-${phone.slice(3, 6)}-${phone.slice(6)}`;
 }
 
-const lede = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.ink, marginTop: 10, lineHeight: 21 };
 const quiet = { fontFamily: 'Inter' as const, fontSize: 12, color: colors.gray, marginTop: 10, lineHeight: 18 };
 const err = { fontFamily: 'Inter' as const, color: colors.red, marginTop: 12 };
 const name = { fontFamily: 'Inter' as const, fontWeight: '600' as const, color: colors.navy };

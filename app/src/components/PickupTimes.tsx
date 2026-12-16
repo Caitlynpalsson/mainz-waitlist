@@ -20,6 +20,7 @@ export function PickupTimes({
   pills = [],
   forceSample = '',
   kind = 'listing',
+  compact = false,
 }: {
   farmName: string;
   accountId?: string;
@@ -27,6 +28,8 @@ export function PickupTimes({
   pills?: string[];
   forceSample?: string;
   kind?: 'farm' | 'listing';
+  /** Tighter spacing so the first confirm button clears the home-screen prompt. */
+  compact?: boolean;
 }) {
   const stopKey = (stops || []).map((stop) => stop.key).join('|');
   const pillKey = pills.join('|');
@@ -73,20 +76,24 @@ export function PickupTimes({
     );
   }
 
+  const cardStyle = compact ? [card, { marginTop: 0, padding: 8 }] : card;
+  const spotStyle = compact ? [spot, { marginTop: 4, paddingTop: 4 }] : spot;
+  const fieldStyle = compact ? [field, { marginTop: 2, minHeight: 40 }] : field;
+  const buttonStyle = compact ? [button, { marginTop: 4, minHeight: 40 }] : button;
   return (
-    <View style={card}>
-      <Text style={title}>pickup times</Text>
-      <Text style={quiet}>
-        {source.fromSample || forceSample ? 'sample pickup spots. ' : ''}
+    <View style={cardStyle}>
+      <Text style={title}>pickup times{compact && (source.fromSample || forceSample) ? ' · sample' : ''}</Text>
+      <Text style={[quiet, compact ? { marginTop: 2 } : null]}>
+        {compact ? '' : (source.fromSample || forceSample ? 'sample pickup spots. ' : '')}
         tap looks right, or change the day and time.
-        {PICKUP_TIMES_DEMO ? ' saved on this phone only. the shared database is not changed.' : ''}
+        {PICKUP_TIMES_DEMO && !compact ? ' saved on this phone.' : ''}
       </Text>
       {rows.map((row, index) => {
         const prefill = source.stops[index];
         const edited = !!prefill && (row.day !== prefill.day || row.time !== prefill.time);
         const label = row.confirmed ? 'saved on this phone' : !row.time.trim() ? 'add a time' : edited ? 'save this time' : 'looks right';
         return (
-          <View key={row.key} style={spot}>
+          <View key={row.key} style={spotStyle}>
             <Text style={spotName}>{row.name.toLowerCase()}{row.town ? ` · ${row.town}` : ''}</Text>
             <TextInput
               value={row.day}
@@ -95,7 +102,7 @@ export function PickupTimes({
               placeholderTextColor={colors.gray}
               autoCapitalize="none"
               accessibilityLabel={`day for ${row.name}`}
-              style={field}
+              style={fieldStyle}
             />
             <TextInput
               value={row.time}
@@ -104,14 +111,14 @@ export function PickupTimes({
               placeholderTextColor={colors.gray}
               autoCapitalize="none"
               accessibilityLabel={`time for ${row.name}`}
-              style={field}
+              style={fieldStyle}
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={label}
+              accessibilityLabel={`${label} for ${row.name}${row.day ? ` ${row.day}` : ''}`}
               disabled={!row.time.trim() || row.confirmed}
               onPress={() => confirm(index)}
-              style={[button, (!row.time.trim() || row.confirmed) ? buttonQuiet : null]}
+              style={[buttonStyle, (!row.time.trim() || row.confirmed) ? buttonQuiet : null]}
             >
               <Text style={[buttonText, (!row.time.trim() || row.confirmed) ? { color: colors.navy } : null]}>{label}</Text>
             </Pressable>
@@ -122,12 +129,12 @@ export function PickupTimes({
   );
 }
 
-const card = { width: '100%' as const, marginTop: 28, backgroundColor: colors.cream, borderRadius: 16, padding: 16 };
+const card = { width: '100%' as const, alignSelf: 'stretch' as const, marginTop: 28, backgroundColor: colors.cream, borderRadius: 16, padding: 16 };
 const title = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy };
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: '#3E4654', marginTop: 6 };
 const spot = { marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E3DBC8' };
 const spotName = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
-const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, backgroundColor: colors.white, borderRadius: 999, minHeight: 44, marginTop: 8, paddingHorizontal: 16, width: '100%' as const };
+const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, backgroundColor: colors.white, borderRadius: 999, minHeight: 44, marginTop: 8, paddingHorizontal: 16, width: '100%' as const, alignSelf: 'stretch' as const };
 const button = { marginTop: 10, minHeight: 44, borderRadius: 999, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const buttonQuiet = { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.navy };
 const buttonText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.white };

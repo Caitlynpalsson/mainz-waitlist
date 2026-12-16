@@ -7,6 +7,7 @@ import {
   checkoutSpots,
   pickupChoiceLabel,
   checkoutPillLabels,
+  shortTown,
   zipPillLabel,
   type PickupOption,
 } from '../../../api/src/fulfillment';
@@ -161,7 +162,7 @@ export function WhereStep({
           if (!delivering && selected) {
             const saved = confirmFor('', selected);
             if (!(saved?.confirmed && (saved.time || '').trim())) {
-              flagUnconfirmedPickup(selected.name.toLowerCase(), notedPickup('', selected));
+              flagUnconfirmedPickup(selected.name.toLowerCase(), shortTown(selected.address));
             }
           }
           onContinue();

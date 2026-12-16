@@ -17,7 +17,11 @@ export const PICKUP_TIMES_DEMO = process.env.EXPO_PUBLIC_PICKUP_TIMES_LIVE !== '
 const SAVE_KEY = 'mainz.pickupTimes.v1';
 const FLAG_KEY = 'mainz.pickupFlags.v1';
 
-export type PickupFlag = { farm: string; spot: string; at: string };
+export type PickupFlag = { name: string; town: string; at: string };
+
+export function pickupFlagLine(flag: PickupFlag): string {
+  return [flag.name, flag.town, 'needs time'].filter(Boolean).join(' · ');
+}
 
 const SAMPLES: { test: (name: string) => boolean; raw: unknown }[] = [
   { test: (name) => name.includes('87') || name.includes('anderson'), raw: farms87 },
@@ -132,17 +136,23 @@ export function stopsFromPills(pills: string[]): PickupStopRow[] {
 export function readPickupFlags(): PickupFlag[] {
   if (typeof localStorage === 'undefined') return [];
   try {
-    const parsed = JSON.parse(localStorage.getItem(FLAG_KEY) || '[]') as PickupFlag[];
-    return Array.isArray(parsed) ? parsed.slice(0, 40) : [];
+    const parsed = JSON.parse(localStorage.getItem(FLAG_KEY) || '[]') as Array<Partial<PickupFlag> & { farm?: string; spot?: string }>;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, 40).map((item) => ({
+      name: String(item.name || item.farm || '').toLowerCase(),
+      town: String(item.town || '').toLowerCase(),
+      at: String(item.at || ''),
+    })).filter((item) => item.name);
   } catch {
     return [];
   }
 }
 
-export function flagUnconfirmedPickup(farm: string, spot: string): void {
+export function flagUnconfirmedPickup(name: string, town: string): void {
   if (typeof localStorage === 'undefined') return;
-  const flags = readPickupFlags().filter((item) => !(item.farm === farm && item.spot === spot));
-  flags.unshift({ farm, spot, at: new Date().toISOString() });
+  const next = { name: name.toLowerCase(), town: town.toLowerCase(), at: new Date().toISOString() };
+  const flags = readPickupFlags().filter((item) => !(item.name === next.name && item.town === next.town));
+  flags.unshift(next);
   localStorage.setItem(FLAG_KEY, JSON.stringify(flags.slice(0, 40)));
 }
 
