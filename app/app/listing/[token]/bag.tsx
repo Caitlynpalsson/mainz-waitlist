@@ -10,7 +10,8 @@ import { priceGroups } from '../../../src/lib/orderMath';
 import { usePreviewBag } from '../../../src/lib/previewBag';
 import { colors, useLayout } from '../../../src/theme';
 import { PREVIEW_PAY_LINE } from '../../../../api/src/listing';
-import { pickupCardLine, pickupChoiceLabel, showDeliveryFee, shownCheckoutTotals, type PickupOption } from '../../../../api/src/fulfillment';
+import { digitsZip, pickupCardLine, pickupChoiceLabel, showDeliveryFee, shownCheckoutTotals, type PickupOption } from '../../../../api/src/fulfillment';
+import { usePlace } from '../../../src/lib/place';
 
 type Quote = {
   preview?: boolean;
@@ -37,6 +38,7 @@ type Quote = {
 export default function PreviewBag() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const bag = usePreviewBag(token || '');
+  const here = usePlace();
   const { desktop } = useLayout();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [step, setStep] = useState<'where' | 'info' | 'review'>('where');
@@ -65,6 +67,13 @@ export default function PreviewBag() {
   const options = asPickupOptions(quote?.groups?.[0]?.pickupOptions || []);
   const selected = options.find((option) => pickupChoiceLabel(option) === bag.windowLabel);
   const slots = quote?.route?.matched ? quote.route.slots || [] : [];
+
+  useEffect(() => {
+    if (!here.ready) return;
+    const zip = digitsZip(here.place.zip || '');
+    if (zip.length !== 5 || digitsZip(bag.cityZip)) return;
+    bag.setAddress(bag.address1, zip);
+  }, [here.ready, here.place.zip, token]);
 
   useEffect(() => {
     if (!token || !bag.lines.length) {

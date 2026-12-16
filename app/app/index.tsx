@@ -156,22 +156,25 @@ function MobileSeason({ products, saved, onSave, promptTop }: { products: Produc
   const view = width - 40;
   const card = Math.max(220, view - peek - gap);
   const natural = Math.round(card * 1.25);
-  // Photo top follows the tightened browse stack. 122 leaves the name, farm line, and price above the prompt.
+  // Photo top follows the tightened browse stack. 140 leaves the name, farm line, and price above the prompt.
   const photoTop = insets.top + 321;
-  const photoHeight = promptTop == null ? natural : Math.max(180, Math.min(natural, Math.round(promptTop - photoTop - 122)));
+  const fittedHeight = promptTop == null ? natural : Math.min(natural, Math.max(150, Math.round(promptTop - photoTop - 140)));
+  const photoWidth = Math.min(card, Math.round(fittedHeight / 1.25));
+  const photoHeight = Math.round(photoWidth * 1.25);
+  const side = Math.max(0, Math.round((view - photoWidth) / 2));
   return (
     <View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
-        snapToInterval={card + gap}
+        snapToInterval={photoWidth + gap}
         snapToAlignment="start"
         disableIntervalMomentum
-        contentContainerStyle={{ gap, paddingRight: peek + gap }}
+        contentContainerStyle={{ gap, paddingLeft: side, paddingRight: peek + gap }}
       >
         {products.map((product) => (
-          <SeasonCard key={product.id} product={product} width={card} photoHeight={photoHeight} textInset={peek + 4} saved={saved.includes(product.id)} onSave={() => onSave(product.id)} />
+          <SeasonCard key={product.id} product={product} width={photoWidth} photoHeight={photoHeight} textInset={photoWidth < card ? 0 : peek + 4} saved={saved.includes(product.id)} onSave={() => onSave(product.id)} />
         ))}
       </ScrollView>
     </View>

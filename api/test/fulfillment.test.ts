@@ -177,6 +177,7 @@ test('bag, checkout, and the order use the route day, not the farm weekly window
   assert.equal(shownWhen({ fulfillment: 'delivery', windowLabel: 'wed · 9–11 am', routeSlots: slots }), 'delivery thu, dec 3');
   assert.equal(shownWhen({ fulfillment: 'delivery', windowLabel: 'thu, dec 10', routeSlots: slots }), 'delivery thu, dec 10');
   assert.equal(shownWhen({ fulfillment: 'pickup', windowLabel: 'the farm · wednesday' }), 'pickup the farm · wednesday');
+  assert.equal(shownWhen({ fulfillment: 'pickup', windowLabel: 'sat · 9 am–1 pm' }), 'pickup sat · 9 am-1 pm');
 });
 
 test('delivery is offered only when a route covers the zip', () => {

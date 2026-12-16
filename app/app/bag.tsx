@@ -8,7 +8,7 @@ import { IconChevron, IconPin } from '../src/components/icons';
 import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
-import { digitsZip, pickupChoiceLabel, pickupSpotNote, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
+import { digitsZip, pickupChoiceLabel, pickupSpotNote, plainTimeCopy, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
 import { confirmFor, flagUnconfirmedPickup, notedPickup } from '../src/lib/pickupTimesDemo';
 import { withoutRepeatedSentences } from '../../api/src/handoff';
 import { formatFulfillment } from '../../api/src/schedule';
@@ -331,7 +331,7 @@ export default function Bag() {
                   {hasOwnPickup ? null : (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                       {(group.choice.fulfillment === 'delivery' ? routeSlots : group.lines[0].windows.pickup).map((slot) => (
-                        <Pill key={slot.label} small label={slot.label} on={slot.label === group.choice.windowLabel} onPress={() => store.setWindow(group.farmId, slot.label)} />
+                        <Pill key={slot.label} small label={plainTimeCopy(slot.label)} on={slot.label === group.choice.windowLabel} onPress={() => store.setWindow(group.farmId, slot.label)} />
                       ))}
                     </View>
                   )}

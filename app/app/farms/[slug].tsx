@@ -42,14 +42,15 @@ export default function FarmPage() {
   const cell = useBoxWidth(shopCols, gap);
   const promptTop = usePromptTop();
   const fit = !desktop && promptTop != null;
-  const archW = desktop ? 380 : Math.min(320, cell * shopCols);
-  const archNatural = Math.round(archW * 1.21);
-  // While the prompt is open, shorten the arch so the line under the name and the pickup chip sit above it.
-  const archTop = insets.top + (fit ? 72 : 84);
-  const underHero = 440;
-  const archH = fit
-    ? Math.max(132, Math.min(archNatural, Math.round(promptTop - 12 - archTop - underHero)))
-    : archNatural;
+  const archFullW = desktop ? 380 : Math.min(320, cell * shopCols);
+  const archFullH = Math.round(archFullW * 1.21);
+  // Keep the same arch shape. Scale width and height together so the stats line fits above the prompt.
+  const archTop = insets.top + (fit ? 52 : 84);
+  const underHero = fit ? 418 : 0;
+  const archRoom = fit ? Math.max(120, (promptTop ?? archFullH) - 8 - archTop - underHero) : archFullH;
+  const archScale = fit ? Math.min(1, archRoom / archFullH) : 1;
+  const archW = Math.round(archFullW * archScale);
+  const archH = Math.round(archFullH * archScale);
   const searching = productQuery.trim().length > 0;
   const closeSearch = () => { setSearchOpen(false); setProductQuery(''); };
 
@@ -86,7 +87,7 @@ export default function FarmPage() {
         </View>
       ) : null}
     >
-      <Wrap style={{ paddingTop: desktop ? 28 : insets.top + (fit ? 64 : 72) }}>
+      <Wrap style={{ paddingTop: desktop ? 28 : insets.top + (fit ? 48 : 72) }}>
         {desktop && farm && !searchOpen ? (
           <View style={{ alignItems: 'flex-end' }}>
             <ProductSearchIcon onPress={() => setSearchOpen(true)} />
@@ -101,22 +102,22 @@ export default function FarmPage() {
         {loading && !farm ? <Text style={quiet}>loading.</Text> : null}
         {farm ? (
           <>
-            {searching ? null : <View style={{ marginTop: desktop ? 36 : fit ? 8 : 12, flexDirection: desktop ? 'row' : 'column', alignItems: 'center', gap: desktop ? 24 : fit ? 14 : 22 }}>
+            {searching ? null : <View style={{ marginTop: desktop ? 36 : fit ? 4 : 12, flexDirection: desktop ? 'row' : 'column', alignItems: 'center', gap: desktop ? 24 : fit ? 8 : 22 }}>
               {farm.heroPhoto && photoSource(farm.heroPhoto) ? (
                 <View style={{ width: archW, height: archH, borderTopLeftRadius: 9999, borderTopRightRadius: 9999, overflow: 'hidden', backgroundColor: '#111' }}>
                   <FoodImage photo={farm.heroPhoto} name={farm.name} width={archW} height={archH} />
                 </View>
               ) : null}
               <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: desktop ? 20 : 0 }}>
-                <FarmAvatar photo={farm.profilePhoto} name={farm.name} size={desktop ? 96 : 72} />
+                <FarmAvatar photo={farm.profilePhoto} name={farm.name} size={desktop ? 96 : fit ? 56 : 72} />
                 <Cap muted>{`${farm.city}, ${farm.state}`.toLowerCase()}{farm.sinceYear ? ` · since ${farm.sinceYear}` : ''}</Cap>
-                <Text style={title}>{farm.name.toLowerCase()}</Text>
-                <View style={{ marginTop: 12 }}>
+                <Text style={[title, fit ? { marginTop: 6 } : null]}>{farm.name.toLowerCase()}</Text>
+                <View style={{ marginTop: fit ? 8 : 12 }}>
                   <Pill label={followed ? 'following' : 'follow'} on onPress={() => toggleFollow(farm.slug)} />
                 </View>
-                {farm.isDemo ? <View style={{ marginTop: 12 }}><Pill small cream label="sample farm" /></View> : null}
-                <Text style={bio}>{farm.bio}</Text>
-                <View style={{ marginTop: fit ? 12 : 20 }}>
+                {farm.isDemo ? <View style={{ marginTop: fit ? 6 : 12 }}><Pill small cream label="sample farm" /></View> : null}
+                <Text style={[bio, fit ? { marginTop: 6 } : null]}>{farm.bio}</Text>
+                <View style={{ marginTop: fit ? 8 : 20 }}>
                   <FulfillmentPills
                     pickup={farm.pickupDays || (farm.offersPickup ? farm.pickupSummary : '')}
                     delivery={farm.pickupDays ? farm.deliveryDay : (farm.offersDelivery ? farm.deliverySummary : '')}
@@ -126,12 +127,12 @@ export default function FarmPage() {
                 {farm.handoffs ? enabledMethods(farm.handoffs).map((id) => (
                   <Text key={id} style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 6, textAlign: 'center' }}>{methodInstructions(id, farm.handoffs!, false)}</Text>
                 )) : null}
-                <View style={{ flexDirection: 'row', gap: desktop ? 36 : 22, marginTop: fit ? 12 : 32 }}>
+                <View style={{ flexDirection: 'row', gap: desktop ? 36 : 22, marginTop: fit ? 8 : 32 }}>
                   <Stat n={farm.statValue} label={farm.statLabel} />
                   <Stat n={String(farm.productCount)} label="things in stock" />
                   <Stat n={miles(farm.milesAway)} label="from you" />
                 </View>
-                <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray, marginTop: 26 }}>prices set by the farmer. not by us.</Text>
+                <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray, marginTop: fit ? 8 : 26 }}>prices set by the farmer. not by us.</Text>
               </View>
             </View>}
 

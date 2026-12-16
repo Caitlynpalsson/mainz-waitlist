@@ -99,7 +99,7 @@ export function shownWhen(input: {
     const match = slots.find((slot) => slot.label === label);
     label = match ? match.label : slots[0].label;
   }
-  return `${mode} ${label}`.replace(/\s+/g, ' ').trim().toLowerCase();
+  return plainTimeCopy(`${mode} ${label}`);
 }
 
 export function pickupChoiceLabel(option: PickupOption): string {

@@ -11,6 +11,7 @@ import { revealField, type FieldFocus } from '../src/lib/revealField';
 import { useStore } from '../src/lib/store';
 import type { Quote } from '../src/lib/types';
 import { isNativeShell, shopOrigin } from '../../api/src/nativeLinks';
+import { plainTimeCopy } from '../../api/src/fulfillment';
 import { openUrl } from '../src/lib/nativeShell';
 import { useOverlay } from '../src/lib/overlay';
 import { colors, useLayout } from '../src/theme';
@@ -374,8 +375,8 @@ export default function CheckoutPage() {
             {rows.map((row) => (
               <View key={row.line} style={{ marginTop: 8 }}>
                 <Text style={item}>{row.name || row.line}</Text>
-                {row.farm || row.when ? <Text style={meta}>{[row.farm, row.when].filter(Boolean).join(' · ').toLowerCase()}</Text> : null}
-                {row.note ? <Text style={meta}>{row.note}</Text> : null}
+                {row.farm || row.when ? <Text style={meta}>{plainTimeCopy([row.farm, row.when].filter(Boolean).join(' · '))}</Text> : null}
+                {row.note ? <Text style={meta}>{plainTimeCopy(row.note)}</Text> : null}
               </View>
             ))}
             {draft && showFees ? (
