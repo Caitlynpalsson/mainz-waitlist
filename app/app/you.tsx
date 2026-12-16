@@ -7,6 +7,7 @@ import { Hair, PrimaryButton, Wrap } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { REP_CODE_KEY } from '../../api/src/reps';
 import { colors, useLayout } from '../src/theme';
+import { MySubscriptions } from '../src/components/mySubscriptions';
 
 const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 14 };
 
@@ -58,6 +59,7 @@ export default function You() {
     <Shell nav={null} tab="you" showTabs top="bar" title="you">
       <Wrap style={{ paddingTop: desktop ? 64 : 16 }}>
         <View style={{ maxWidth: 460, alignSelf: 'center', width: '100%' }}>
+          <MySubscriptions />
           <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy, marginTop: 12 }}>
             no account yet. leave your name and we'll keep your spot.
           </Text>

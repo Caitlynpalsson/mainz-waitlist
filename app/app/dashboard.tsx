@@ -15,6 +15,8 @@ import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handof
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
 import { colors, useLayout } from '../src/theme';
+import { SubscriptionDesk } from '../src/components/subscriptionDesk';
+import { pickupChoices } from '../../api/src/subscriptions';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
 type PackDay = { label: string; bags: number; packed: number; orders: PackOrder[] };
@@ -459,6 +461,12 @@ export default function Dashboard() {
           )}
           {error ? <Text style={[quiet, { color: colors.red, marginTop: 16 }]}>{error}</Text> : null}
           {message ? <Text style={[quiet, { color: colors.navy, marginTop: 16 }]}>{message}</Text> : null}
+          <SubscriptionDesk
+            token={token}
+            farmName={me?.farm.name || ''}
+            farmCity={me?.farm.city || ''}
+            choices={me ? pickupChoices({ handoffs: handoff, windows: me.farm.windows, pickupSummary: me.farm.pickupSummary, deliverySummary: me.farm.deliverySummary }) : []}
+          />
         </View>
       </Wrap>
     </Shell>

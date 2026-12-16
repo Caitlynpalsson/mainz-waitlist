@@ -8,6 +8,9 @@ import { useApi } from '../../src/lib/useApi';
 import { originQuery, usePlace } from '../../src/lib/place';
 import type { FarmCard } from '../../src/lib/types';
 import { colors, useLayout } from '../../src/theme';
+import { RequestFood } from '../../src/components/requestFood';
+import { SubscribeOffers } from '../../src/components/subscribeCard';
+import { usePreviewDemo } from '../../src/lib/previewDemo';
 
 export default function Farms() {
   const [mode, setMode] = useState<'all' | 'pickup' | 'delivery'>('all');
@@ -21,6 +24,7 @@ export default function Farms() {
   const gap = 18;
   const cell = useBoxWidth(farmCols, gap);
   const farms = searchPublicFarms(data?.farms || [], farmQuery);
+  const demo = usePreviewDemo();
   const rows: FarmCard[][] = [];
   farms.forEach((farm, index) => {
     const row = Math.floor(index / farmCols);
@@ -57,6 +61,13 @@ export default function Farms() {
           ))}
         </View>
         {!loading && farms.length === 0 ? <Text style={quiet}>{farmQuery.trim() ? SEARCH_EMPTY : 'no farms in that filter.'}</Text> : null}
+        {demo ? (
+          <View style={{ marginTop: 28 }}>
+            <SubscribeOffers farmName="87 Farms" farmSlug="87-farms" />
+            <SubscribeOffers farmName="East Bench Orchard" farmSlug="east-bench-orchard" />
+          </View>
+        ) : null}
+        <RequestFood prominent={!loading && farms.length === 0} />
       </Wrap>
     </Shell>
   );

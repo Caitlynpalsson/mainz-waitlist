@@ -17,6 +17,7 @@ import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../sr
 import { searchProducts } from '../../../../api/src/search';
 import { STAFF_PREVIEW_TAG } from '../../../../api/src/listing';
 import { STAFF_SESSION_KEY } from '../../../../api/src/staffPreview';
+import { SubscribeOffers } from '../../../src/components/subscribeCard';
 
 type Farm = {
   name: string;
@@ -185,6 +186,7 @@ export default function StaffShopperPreview() {
                   <Stat n={miles(farm.milesAway)} label="from you" />
                 </View>
                 <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray, marginTop: 26 }}>prices set by the farmer. not by us.</Text>
+                <SubscribeOffers farmSlug={farm.slug} farmName={farm.name} />
               </View>
             </View>}
             {searching ? null : <View style={{ flexDirection: 'row', justifyContent: 'center', gap: desktop ? 40 : 22, marginTop: desktop ? 72 : 40 }}>
