@@ -9,6 +9,7 @@ import { useStore } from '../../src/lib/store';
 import type { ProductCard, ProductDetail, ProductOption } from '../../src/lib/types';
 import { dollars, stockLabel } from '../../src/lib/money';
 import { colors, useLayout } from '../../src/theme';
+import { SubscribeOffers } from '../../src/components/subscribeCard';
 
 type Payload = { product: ProductDetail; more: ProductCard[] };
 
@@ -111,6 +112,7 @@ export default function ProductPage() {
                   </View>
                 </View>
                 {toast ? <Text style={{ fontFamily: 'Inter', fontSize: 14, color: colors.navy, textAlign: 'center', marginTop: 12 }}>{toast}</Text> : null}
+                <SubscribeOffers farmSlug={product.farm.slug} farmName={product.farm.name} />
                 <View style={{ width: '100%', marginTop: 28 }}>
                   <Meta k="picked" v={product.pickedLabel || 'this week'} />
                   <Meta k="grown" v={product.grownNote || 'ask the farm'} />

@@ -14,7 +14,11 @@ import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components
 import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handoff';
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
-import { colors, useLayout } from '../src/theme';
+import { colors, space, useLayout } from '../src/theme';
+import { SubscriptionDesk } from '../src/components/subscriptionDesk';
+import { pickupChoices } from '../../api/src/subscriptions';
+import { usePreviewDemo } from '../src/lib/previewDemo';
+import { previewDemoHost } from '../../api/src/previewHost';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
 type PackDay = { label: string; bags: number; packed: number; orders: PackOrder[] };
@@ -79,6 +83,8 @@ export default function Dashboard() {
   const [cutoff, setCutoff] = useState('');
   const [standTab, setStandTab] = useState<'orders' | 'payouts' | 'setup'>('orders');
   const [savingWays, setSavingWays] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const demo = usePreviewDemo();
+  const previewHost = typeof window !== 'undefined' && previewDemoHost(window.location.hostname);
 
   useEffect(() => {
     const fromLink = typeof params.token === 'string' ? params.token : '';
@@ -275,6 +281,22 @@ export default function Dashboard() {
     ? (me.farm.offersPickup && me.farm.offersDelivery ? 'pickup and delivery' : me.farm.offersPickup ? 'pickup' : me.farm.offersDelivery ? 'delivery' : 'pickup or delivery')
     : '';
 
+  if (demo === true || (demo === null && previewHost)) {
+    return (
+      <Shell top="bar" title="">
+        <View style={{ paddingHorizontal: space.l, paddingTop: desktop ? space.xl : space.l, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+          <SubscriptionDesk
+            standalone
+            token={token}
+            farmName={me?.farm.name || ''}
+            farmCity={me?.farm.city || ''}
+            choices={me ? pickupChoices({ handoffs: handoff, windows: me.farm.windows, pickupSummary: me.farm.pickupSummary, deliverySummary: me.farm.deliverySummary }) : []}
+          />
+        </View>
+      </Shell>
+    );
+  }
+
   return (
     <Shell top="bar" title="your stand">
       <Wrap style={{ paddingTop: desktop ? 56 : 20, paddingBottom: 120 }}>
@@ -459,6 +481,12 @@ export default function Dashboard() {
           )}
           {error ? <Text style={[quiet, { color: colors.red, marginTop: 16 }]}>{error}</Text> : null}
           {message ? <Text style={[quiet, { color: colors.navy, marginTop: 16 }]}>{message}</Text> : null}
+          <SubscriptionDesk
+            token={token}
+            farmName={me?.farm.name || ''}
+            farmCity={me?.farm.city || ''}
+            choices={me ? pickupChoices({ handoffs: handoff, windows: me.farm.windows, pickupSummary: me.farm.pickupSummary, deliverySummary: me.farm.deliverySummary }) : []}
+          />
         </View>
       </Wrap>
     </Shell>
@@ -533,7 +561,7 @@ const progressCard = { width: '100%' as const, marginTop: 24, backgroundColor: p
 
 const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { key: string; label: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
   { id: 'farm_stand', title: 'farm stand', subtitle: 'shoppers stop by during set hours', fields: [
-    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am–1pm', value: (row) => row.farm_stand.hours },
+    { key: 'hours', label: 'open days and hours', placeholder: 'sat 9am to 1pm', value: (row) => row.farm_stand.hours },
     { key: 'address', label: 'farm address', placeholder: '4100 S 1700 W, Spanish Fork', value: (row) => row.farm_stand.address },
     { key: 'note', label: 'directions for shoppers', placeholder: 'end of the lane, past the red barn', value: (row) => row.farm_stand.note },
   ] },
@@ -542,13 +570,13 @@ const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { 
     { key: 'note', label: 'how do shoppers get in?', placeholder: 'code is on the lid', value: (row) => row.self_serve.note },
   ] },
   { id: 'host_drop', title: 'porch drop', subtitle: 'a neighbor host, in a set window', fields: [
-    { key: 'window', label: 'drop day and window', placeholder: 'wed 2–6 pm', value: (row) => row.host_drop.window },
+    { key: 'window', label: 'drop day and window', placeholder: 'wed 2 to 6 pm', value: (row) => row.host_drop.window },
     { key: 'site', label: 'host area', placeholder: 'Orem, Lakeview', value: (row) => row.host_drop.site },
     { key: 'address', label: 'address, hidden until they order', placeholder: 'shown after the order', value: (row) => row.host_drop.address },
   ] },
   { id: 'market_hub', title: 'market or lot', subtitle: 'a booth or a parking-lot meetup', fields: [
     { key: 'name', label: 'where', placeholder: 'Provo Farmers Market, booth 12', value: (row) => row.market_hub.name },
-    { key: 'hours', label: 'day and time', placeholder: 'sat 9am–1pm', value: (row) => row.market_hub.hours },
+    { key: 'hours', label: 'day and time', placeholder: 'sat 9am to 1pm', value: (row) => row.market_hub.hours },
     { key: 'note', label: 'booth or truck', placeholder: 'look for the white tent', value: (row) => row.market_hub.note },
   ] },
   { id: 'home_delivery', title: 'home delivery', subtitle: 'you bring it to their door', fields: [

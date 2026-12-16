@@ -12,6 +12,7 @@ import type { BrowseResponse, ProductCard } from '../src/lib/types';
 import { colors, useLayout } from '../src/theme';
 import { searchProducts, searchPublicFarms } from '../../api/src/search';
 import { FarmSearchField, SEARCH_EMPTY } from '../src/components/miniSearch';
+import { RequestFood } from '../src/components/requestFood';
 
 const CATS = ['all', 'produce', 'eggs', 'honey', 'dairy', 'meat', 'bakery', 'pantry'];
 
@@ -107,6 +108,7 @@ export default function Browse() {
             </Grid>
           )}
           {!loading && products.length === 0 ? <Text style={quiet}>{category !== 'all' && !q ? `no ${category} near you yet.` : 'nothing under that name yet.'}</Text> : null}
+          <RequestFood prominent={!loading && (products.length === 0 || (!!q && products.length === 0))} />
         </View>
 
         <View style={{ marginTop: desktop ? 88 : 48 }}>

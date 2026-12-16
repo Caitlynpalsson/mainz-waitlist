@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Shell } from '../src/components/chrome';
 import { TurnstileField } from '../src/components/SiteExtras';
@@ -7,8 +7,8 @@ import { Hair, PrimaryButton, Wrap } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { REP_CODE_KEY } from '../../api/src/reps';
 import { colors, useLayout } from '../src/theme';
-
-const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 14 };
+import { MySubscriptions } from '../src/components/mySubscriptions';
+import { PillField } from '../src/components/pillField';
 
 const links = [
   ['apply as a farm', '/apply'],
@@ -58,11 +58,12 @@ export default function You() {
     <Shell nav={null} tab="you" showTabs top="bar" title="you">
       <Wrap style={{ paddingTop: desktop ? 64 : 16 }}>
         <View style={{ maxWidth: 460, alignSelf: 'center', width: '100%' }}>
+          <MySubscriptions />
           <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy, marginTop: 12 }}>
             no account yet. leave your name and we'll keep your spot.
           </Text>
-          <TextInput value={name} onChangeText={setName} placeholder="your name" placeholderTextColor={colors.gray} style={field} />
-          <TextInput value={email} onChangeText={setEmail} placeholder="email" placeholderTextColor={colors.gray} autoCapitalize="none" keyboardType="email-address" style={field} />
+          <PillField label="your name" value={name} onChangeText={setName} autoComplete="name" />
+          <PillField label="email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
           <TurnstileField onToken={setTurnstile} />
           <View style={{ marginTop: 16 }}>
             <PrimaryButton label={busy ? 'saving…' : 'count me in'} disabled={busy} onPress={joinList} />

@@ -19,6 +19,8 @@ import { shareLine } from '../../src/lib/site';
 import { enabledMethods, methodInstructions } from '../../../api/src/handoff';
 import { colors, useLayout } from '../../src/theme';
 import { usePageTitle } from '../../src/lib/pageTitle';
+import { SubscribeOffers } from '../../src/components/subscribeCard';
+import { RequestFood } from '../../src/components/requestFood';
 
 type Payload = { farm: FarmDetail; products: ProductCard[] };
 
@@ -124,6 +126,7 @@ export default function FarmPage() {
                   <Stat n={miles(farm.milesAway)} label="from you" />
                 </View>
                 <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.gray, marginTop: 26 }}>prices set by the farmer. not by us.</Text>
+                <SubscribeOffers farmSlug={farm.slug} farmName={farm.name} />
               </View>
             </View>}
 
@@ -144,7 +147,12 @@ export default function FarmPage() {
                   <Grid cols={shopCols} gap={gap}>
                     {searchProducts(data?.products || [], productQuery).map((product) => <ShopCard key={product.id} product={product} width={cell} />)}
                   </Grid>
-                  {productQuery && searchProducts(data?.products || [], productQuery).length === 0 ? <Text style={quiet}>{SEARCH_EMPTY}</Text> : null}
+                  {productQuery && searchProducts(data?.products || [], productQuery).length === 0 ? (
+                    <>
+                      <Text style={quiet}>{SEARCH_EMPTY}</Text>
+                      <RequestFood prominent />
+                    </>
+                  ) : null}
                 </>
               ) : null}
               {tab === 'about' ? <Text style={prose}>{farm.about || farm.bio}</Text> : null}

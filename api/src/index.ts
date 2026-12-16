@@ -33,6 +33,9 @@ import { allowedOrigin } from './cors';
 import { joinRep, joinShopper, repDesk, repIdForCode, saveRepSettings } from './repStore';
 import { connectPlatformFeeCents, publishableTestKey, readConnectFee, safeOrigin } from './stripe';
 import { confirmPaidIntent, handleStripeWebhook, listingConnectStatus, openCheckout, openPayment, startListingConnect } from './stripeStore';
+import { bagLeft } from './subscriptions';
+import { reservedForBag, routeFarmShare, routePublicShare } from './subscriptionStore';
+import { routeFoodRequests } from './foodRequestStore';
 import { emailFromEnv, observe, photoStore, readMedia, verifyTurnstile } from './integrations';
 
 export interface Env {
@@ -275,6 +278,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   const listingPage = path.match(/^\/api\/listings\/([a-z0-9_]+)$/);
   if (method === 'GET' && listingPage) return getPublicListing(env, listingPage[1]);
   if (method === 'PATCH' && listingPage) return savePublicListing(env, listingPage[1], await readJson(request));
+
+  if (path === '/api/subscriptions' || path.startsWith('/api/subscriptions/')) return routePublicShare(request, env, method, path, url);
+  if (path === '/api/food-requests') return routeFoodRequests(request, env, method, path);
+  if (path.startsWith('/api/farm/subscription-offers') || path === '/api/farm/subscribers' || path === '/api/farm/food-demand') {
+    return routeFarmShare(request, env, method, path);
+  }
 
   if (path.startsWith('/api/admin/')) return handleAdmin(request, env, method, path);
   if (path.startsWith('/api/farm/')) return farmDesk(request, env, method, path);
@@ -1106,13 +1115,15 @@ async function resolveCart(env: Env, body: CartBody) {
     });
   }
 
+  const heldByProduct = await reservedForBag(env, incoming.map((item) => item.productId));
   const grouped = groupLines(incoming);
   for (const lines of grouped) {
     const totals = new Map<number, number>();
     for (const line of lines) totals.set(line.productId, (totals.get(line.productId) || 0) + line.qty);
     for (const [productId, qty] of totals) {
       const product = byId.get(productId)!;
-      if (qty > product.stock_qty) throw new HttpError(`only ${product.stock_qty} left of ${product.food_name}.`);
+      const left = bagLeft(Number(product.stock_qty), heldByProduct.get(productId) || 0);
+      if (qty > left) throw new HttpError(`only ${left} left of ${product.food_name}.`);
     }
   }
 

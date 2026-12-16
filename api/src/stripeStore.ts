@@ -1,5 +1,7 @@
 import { HttpError, json } from './http';
 import { recordRepLedger } from './repStore';
+import { settleSubscriptionEvent } from './subscriptionStore';
+import { isSubscriptionStripeEvent } from './subscriptions';
 import { bankConnected } from './payout';
 import {
   accountFlagsFromEvent,
@@ -184,6 +186,10 @@ export async function handleStripeWebhook(env: StripeEnv, payload: string, signa
   const clawback = clawbackFromEvent(event);
   if (clawback) {
     await reverseMatchedTransfers(env, clawback);
+    return json({ ok: true });
+  }
+  if (isSubscriptionStripeEvent(event)) {
+    await settleSubscriptionEvent(env, event);
     return json({ ok: true });
   }
   if (!isPaidEvent(event)) return json({ ok: true });

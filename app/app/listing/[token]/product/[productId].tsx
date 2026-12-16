@@ -9,6 +9,7 @@ import { usePreviewBag } from '../../../../src/lib/previewBag';
 import { dollars, stockLabel } from '../../../../src/lib/money';
 import { colors, useLayout } from '../../../../src/theme';
 import { LISTING_NEXT_BATCH, draftDisplayPrice, previewItemAddable } from '../../../../../api/src/listing';
+import { SubscribeOffers } from '../../../../src/components/subscribeCard';
 
 type Product = { id?: number; name: string; priceCents: number; unit: string; photoKey: string; availability?: string };
 type Listing = {
@@ -89,6 +90,7 @@ export default function PreviewProduct() {
                 <Row k="left today" v={addable ? stockLabel(12, product.unit) : LISTING_NEXT_BATCH} />
                 <Hair />
               </View>
+              <SubscribeOffers farmName={data.farmName} />
               <Pressable onPress={() => router.push(`/listing/${token}`)} style={{ marginTop: 18 }}>
                 <Text style={{ fontFamily: 'Inter', color: colors.gray, fontSize: 13 }}>back to the farm</Text>
               </Pressable>
