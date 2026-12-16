@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Shell } from '../src/components/chrome';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Shell, usePromptTop } from '../src/components/chrome';
 import { Logo } from '../src/components/logo';
 import { Cap, FarmTile, Grid, Pill, SeasonCard, Wrap, useBoxWidth } from '../src/components/ui';
 import { IconPin, IconSearch } from '../src/components/icons';
@@ -28,6 +29,8 @@ export default function Browse() {
       : null,
   );
   const { desktop, seasonCols } = useLayout();
+  const promptTop = usePromptTop();
+  const fit = !desktop && promptTop != null;
   const { saved, toggleSaved } = useStore();
   const [draft, setDraft] = useState(q);
   const [farmQuery, setFarmQuery] = useState('');
@@ -54,20 +57,20 @@ export default function Browse() {
             accessibilityRole="button"
             accessibilityLabel="change location"
             onPress={here.openPicker}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: desktop ? 22 : 16 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: desktop ? 22 : fit ? 10 : 16 }}
           >
             <IconPin size={14} />
             <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: colors.gray }}>
               {here.place.name.toLowerCase()}, ut · {data ? data.farmCount : ''} farm{data?.farmCount === 1 ? '' : 's'} near you
             </Text>
           </Pressable>
-          <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: colors.navy, marginTop: 14, textAlign: 'center' }}>
+          <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: colors.navy, marginTop: fit ? 8 : 14, textAlign: 'center' }}>
             real food. from people with names.
           </Text>
         </View>
 
         {!desktop ? (
-          <View style={{ marginTop: 22, height: 44, borderRadius: 999, backgroundColor: colors.cream, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
+          <View style={{ marginTop: fit ? 12 : 22, height: 44, borderRadius: 999, backgroundColor: colors.cream, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
             <IconSearch size={16} />
             <TextInput
               value={draft}
@@ -80,7 +83,7 @@ export default function Browse() {
           </View>
         ) : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 22 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 2, justifyContent: desktop ? 'center' : 'flex-start', minWidth: desktop ? '100%' : undefined }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: fit ? 12 : 22 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 2, justifyContent: desktop ? 'center' : 'flex-start', minWidth: desktop ? '100%' : undefined }}>
           {CATS.map((cat) => (
             <Pill key={cat} label={cat} on={category === cat && !pickup} onPress={() => router.setParams({ category: cat === 'all' ? '' : cat, pickup: '' })} />
           ))}
@@ -90,15 +93,15 @@ export default function Browse() {
         {error ? <Text style={quiet}>{error}</Text> : null}
         {loading && !data ? <Text style={quiet}>loading the market.</Text> : null}
 
-        <View style={{ marginTop: desktop ? 84 : 36 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 22 }}>
+        <View style={{ marginTop: desktop ? 84 : fit ? 16 : 36 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: fit ? 10 : 22 }}>
             <Cap>{q ? 'matches' : 'in season this week'}</Cap>
             {!q && season === 'week' && products.length ? (
               <Pressable onPress={() => router.setParams({ season: 'all' })} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={see}>see all</Text></Pressable>
             ) : null}
           </View>
           {!desktop && !q && season === 'week' ? (
-            <MobileSeason products={products} saved={saved} onSave={toggleSaved} />
+            <MobileSeason products={products} saved={saved} onSave={toggleSaved} promptTop={promptTop} />
           ) : (
             <Grid cols={cols} gap={gap}>
               {products.map((product) => (
@@ -145,12 +148,17 @@ export default function Browse() {
   );
 }
 
-function MobileSeason({ products, saved, onSave }: { products: ProductCard[]; saved: number[]; onSave: (id: number) => void }) {
+function MobileSeason({ products, saved, onSave, promptTop }: { products: ProductCard[]; saved: number[]; onSave: (id: number) => void; promptTop: number | null }) {
   const { width } = useLayout();
+  const insets = useSafeAreaInsets();
   const gap = 14;
   const peek = 36;
   const view = width - 40;
   const card = Math.max(220, view - peek - gap);
+  const natural = Math.round(card * 1.25);
+  // Photo top follows the tightened browse stack. 122 leaves the name, farm line, and price above the prompt.
+  const photoTop = insets.top + 321;
+  const photoHeight = promptTop == null ? natural : Math.max(180, Math.min(natural, Math.round(promptTop - photoTop - 122)));
   return (
     <View>
       <ScrollView
@@ -163,7 +171,7 @@ function MobileSeason({ products, saved, onSave }: { products: ProductCard[]; sa
         contentContainerStyle={{ gap, paddingRight: peek + gap }}
       >
         {products.map((product) => (
-          <SeasonCard key={product.id} product={product} width={card} textInset={peek + 4} saved={saved.includes(product.id)} onSave={() => onSave(product.id)} />
+          <SeasonCard key={product.id} product={product} width={card} photoHeight={photoHeight} textInset={peek + 4} saved={saved.includes(product.id)} onSave={() => onSave(product.id)} />
         ))}
       </ScrollView>
     </View>

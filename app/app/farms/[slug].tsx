@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import { CircleBack, Shell } from '../../src/components/chrome';
+import { CircleBack, Shell, usePromptTop } from '../../src/components/chrome';
 import { FarmBelow } from '../../src/components/farmBelow';
 import { Cap, FarmAvatar, FulfillmentPills, FoodImage, Grid, Hair, Pill, ShopCard, Wrap, useBoxWidth } from '../../src/components/ui';
 import { IconHeart, IconShare } from '../../src/components/icons';
@@ -40,8 +40,16 @@ export default function FarmPage() {
   const followed = farm ? follows.includes(farm.slug) : false;
   const gap = desktop ? 36 : 14;
   const cell = useBoxWidth(shopCols, gap);
+  const promptTop = usePromptTop();
+  const fit = !desktop && promptTop != null;
   const archW = desktop ? 380 : Math.min(320, cell * shopCols);
-  const archH = Math.round(archW * 1.21);
+  const archNatural = Math.round(archW * 1.21);
+  // While the prompt is open, shorten the arch so the line under the name and the pickup chip sit above it.
+  const archTop = insets.top + (fit ? 72 : 84);
+  const underHero = 368;
+  const archH = fit
+    ? Math.max(176, Math.min(archNatural, Math.round(promptTop - 12 - archTop - underHero)))
+    : archNatural;
   const searching = productQuery.trim().length > 0;
   const closeSearch = () => { setSearchOpen(false); setProductQuery(''); };
 
@@ -78,7 +86,7 @@ export default function FarmPage() {
         </View>
       ) : null}
     >
-      <Wrap style={{ paddingTop: desktop ? 28 : insets.top + 72 }}>
+      <Wrap style={{ paddingTop: desktop ? 28 : insets.top + (fit ? 64 : 72) }}>
         {desktop && farm && !searchOpen ? (
           <View style={{ alignItems: 'flex-end' }}>
             <ProductSearchIcon onPress={() => setSearchOpen(true)} />
@@ -93,7 +101,7 @@ export default function FarmPage() {
         {loading && !farm ? <Text style={quiet}>loading.</Text> : null}
         {farm ? (
           <>
-            {searching ? null : <View style={{ marginTop: desktop ? 36 : 12, flexDirection: desktop ? 'row' : 'column', alignItems: 'center', gap: desktop ? 24 : 22 }}>
+            {searching ? null : <View style={{ marginTop: desktop ? 36 : fit ? 8 : 12, flexDirection: desktop ? 'row' : 'column', alignItems: 'center', gap: desktop ? 24 : fit ? 14 : 22 }}>
               {farm.heroPhoto && photoSource(farm.heroPhoto) ? (
                 <View style={{ width: archW, height: archH, borderTopLeftRadius: 9999, borderTopRightRadius: 9999, overflow: 'hidden', backgroundColor: '#111' }}>
                   <FoodImage photo={farm.heroPhoto} name={farm.name} width={archW} height={archH} />
@@ -108,7 +116,7 @@ export default function FarmPage() {
                 </View>
                 {farm.isDemo ? <View style={{ marginTop: 12 }}><Pill small cream label="sample farm" /></View> : null}
                 <Text style={bio}>{farm.bio}</Text>
-                <View style={{ marginTop: 20 }}>
+                <View style={{ marginTop: fit ? 12 : 20 }}>
                   <FulfillmentPills
                     pickup={farm.pickupDays || (farm.offersPickup ? farm.pickupSummary : '')}
                     delivery={farm.pickupDays ? farm.deliveryDay : (farm.offersDelivery ? farm.deliverySummary : '')}

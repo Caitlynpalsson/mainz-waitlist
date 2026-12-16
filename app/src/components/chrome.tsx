@@ -9,6 +9,15 @@ import { useStore } from '../lib/store';
 import { Logo } from './logo';
 import { IconBag, IconBarn, IconChevron, IconHome, IconPerson, IconPin, IconSearch } from './icons';
 
+/** Top of the home-screen prompt, in window coordinates. Null when that prompt is hidden. */
+export function usePromptTop(): number | null {
+  const installHeight = useInstallBarHeight();
+  const { height } = useLayout();
+  const insets = useSafeAreaInsets();
+  if (installHeight <= 0) return null;
+  return height - (64 + Math.max(insets.bottom, 12) + 12 + installHeight);
+}
+
 type NavKey = 'browse' | 'farms' | 'standard' | 'farmers' | null;
 type TabKey = 'browse' | 'farms' | 'bag' | 'you';
 

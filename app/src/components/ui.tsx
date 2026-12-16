@@ -223,8 +223,8 @@ export function PrimaryButton({ label, onPress, disabled = false }: { label: str
 const nameStyle: TextStyle = { fontFamily: 'Inter', fontSize: 13.5, fontWeight: '600', letterSpacing: -0.2, color: colors.navy };
 const noteStyle: TextStyle = { fontFamily: 'Inter', fontSize: 12, color: colors.gray, marginTop: 4 };
 
-export function SeasonCard({ product, width, saved, onSave, textInset = 0 }: { product: ProductCard; width: number; saved?: boolean; onSave?: () => void; textInset?: number }) {
-  const height = Math.round(width * 1.25);
+export function SeasonCard({ product, width, saved, onSave, textInset = 0, photoHeight }: { product: ProductCard; width: number; saved?: boolean; onSave?: () => void; textInset?: number; photoHeight?: number }) {
+  const height = photoHeight ?? Math.round(width * 1.25);
   return (
     <Pressable accessibilityRole="link" onPress={() => router.push(`/product/${product.id}`)} style={{ width }}>
       <View style={{ width, height, borderTopLeftRadius: 9999, borderTopRightRadius: 9999, overflow: 'hidden', backgroundColor: '#111' }}>
