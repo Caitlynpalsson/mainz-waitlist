@@ -154,7 +154,7 @@ export function shortTown(address: string): string {
 export function pickupSpotPill(option: PickupOption): string {
   const schedule = option.schedule.toLowerCase();
   const day = DAY[schedule] || '';
-  const time = (option.windows[0] || '').toLowerCase();
+  const time = plainTimeCopy(option.windows[0] || '');
   const when = [day, time].filter(Boolean).join(' ') || (schedule.includes('appointment') ? 'by appointment' : schedule);
   const town = shortTown(option.address);
   return [when, town].filter(Boolean).join(' · ');
@@ -173,20 +173,40 @@ export function checkoutPillLabels(options: PickupOption[]): string[] {
   });
 }
 
-/** Quiet line under the selected pill: town and order-by cutoff. */
-export function pickupSpotNote(option: PickupOption): string {
-  return [shortTown(option.address), option.cutoff.toLowerCase()].filter(Boolean).join(' · ');
+const MISSING_HOURS = 'time confirmed by text';
+
+/** Visible copy: lowercase, ascii hyphen, no en or em dash. */
+export function plainTimeCopy(raw: string): string {
+  return String(raw || '')
+    .replace(/[–—]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .replace(/(\d)(am|pm)\b/g, '$1 $2');
 }
 
-/** One line for the selected stop. Lowercase, no street, no phone. */
+/** Clock time on file for one stop. Windows first, then a schedule that already states a time. Empty when neither does. */
+export function pickupHoursText(option: PickupOption): string {
+  const windows = option.windows.map((window) => plainTimeCopy(window)).filter(Boolean);
+  if (windows.length) return windows.join(', ');
+  const schedule = plainTimeCopy(option.schedule);
+  if (/\d{1,2}(?::\d{2})?/.test(schedule) && /am|pm|-/.test(schedule)) return schedule;
+  return '';
+}
+
+/** Town, day and hours, then the cutoff. No hours on file becomes "time confirmed by text". */
+export function pickupSpotNote(option: PickupOption): string {
+  const day = DAY[option.schedule.toLowerCase().trim()] || '';
+  const hours = pickupHoursText(option);
+  const when = hours ? [day, hours].filter(Boolean).join(' ') : MISSING_HOURS;
+  const cutoffRaw = plainTimeCopy(option.cutoff);
+  const cutoff = !cutoffRaw ? '' : cutoffRaw.startsWith('order by') ? cutoffRaw : `order by ${cutoffRaw}`;
+  return [shortTown(option.address), when, cutoff].filter(Boolean).join(' · ');
+}
+
+/** One line for the selected stop. Same text as the bag note. */
 export function pickupCardLine(option: PickupOption): string {
-  const schedule = option.schedule.toLowerCase();
-  const day = DAY[schedule] || schedule;
-  const time = option.windows.join(' and ').toLowerCase();
-  const when = [day, time].filter(Boolean).join(' ');
-  const town = townFromAddress(option.address).toLowerCase().replace(/ city$/, '');
-  const place = [option.name, town].filter(Boolean).join(', ').toLowerCase();
-  return [`pick up ${when}`.trim(), place, option.cutoff.toLowerCase()].filter(Boolean).join(' · ');
+  return pickupSpotNote(option);
 }
 
 const SALT_LAKE_VALLEY = new Set([

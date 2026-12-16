@@ -8,7 +8,7 @@ import { IconChevron, IconPin } from '../src/components/icons';
 import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
-import { digitsZip, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
+import { digitsZip, pickupChoiceLabel, pickupSpotNote, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
 import { withoutRepeatedSentences } from '../../api/src/handoff';
 import { formatFulfillment } from '../../api/src/schedule';
 import { useStore, type CartLine, type FarmChoice } from '../src/lib/store';
@@ -136,7 +136,7 @@ export default function Bag() {
       platformFeeCents: shown.platformFeeCents,
       summary: groups.map((group) => {
         const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
-        const when = scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quoted?.cutoff, quote?.route);
+        const when = groupWhen(group.choice.fulfillment, group.choice.windowLabel, quoted?.pickupOptions, quoted?.cutoff, quote?.route);
         const note = [withoutRepeatedSentences(quoted?.instructions || ''), quoted?.cooler].filter(Boolean).join(' ');
         return {
           line: `${group.lines.map((item) => item.name).join(', ')} from ${group.farmName.toLowerCase()}, ${when}`.replace(/\s+/g, ' ').trim(),
@@ -181,7 +181,7 @@ export default function Bag() {
         ) : (
           <View>
             <Text style={note}>
-              {ownFarm.farmName.toLowerCase()} · {bagWhen(delivering ? 'delivery' : ownFarm.choice.fulfillment, ownFarm.choice.windowLabel, quote?.route)}
+              {ownFarm.farmName.toLowerCase()} · {groupWhen(delivering ? 'delivery' : ownFarm.choice.fulfillment, ownFarm.choice.windowLabel, quote?.groups?.find((item) => item.farmId === ownFarm.farmId)?.pickupOptions, quote?.groups?.find((item) => item.farmId === ownFarm.farmId)?.cutoff, quote?.route)}
             </Text>
             <Money money={shown} delivering={delivering} />
             {quoteError ? <Text style={errText}>{quoteError}</Text> : null}
@@ -319,7 +319,7 @@ export default function Bag() {
                       </Text>
                     </View>
                   ) : null}
-                  <Text style={leftNote}>{scheduleLine(group.choice.fulfillment, group.choice.windowLabel, quote?.groups?.find((item) => item.farmId === group.farmId)?.cutoff, quote?.route)}</Text>
+                  <Text style={leftNote}>{groupWhen(group.choice.fulfillment, group.choice.windowLabel, quote?.groups?.find((item) => item.farmId === group.farmId)?.pickupOptions, quote?.groups?.find((item) => item.farmId === group.farmId)?.cutoff, quote?.route)}</Text>
                   {!hasOwnPickup && !(quote?.groups?.find((item) => item.farmId === group.farmId)?.methods || []).length && (pickupOnly || !group.offersPickup || !group.offersDelivery) ? (
                     <Text style={leftNote}>{pickupOnly ? 'pickup only' : `${group.choice.fulfillment} only`}</Text>
                   ) : null}
@@ -357,6 +357,20 @@ export default function Bag() {
       </Wrap>
     </Shell>
   );
+}
+
+function groupWhen(
+  fulfillment: string,
+  windowLabel: string,
+  options: Parameters<typeof asPickupOptions>[0] | undefined,
+  cutoff: string | undefined,
+  route?: { matched?: boolean; line?: string; slots?: { label: string }[] } | null,
+): string {
+  if (fulfillment !== 'delivery') {
+    const selected = asPickupOptions(options || []).find((option) => pickupChoiceLabel(option) === windowLabel);
+    if (selected) return pickupSpotNote(selected);
+  }
+  return scheduleLine(fulfillment, windowLabel, cutoff, route);
 }
 
 function scheduleLine(

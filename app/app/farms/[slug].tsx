@@ -46,9 +46,9 @@ export default function FarmPage() {
   const archNatural = Math.round(archW * 1.21);
   // While the prompt is open, shorten the arch so the line under the name and the pickup chip sit above it.
   const archTop = insets.top + (fit ? 72 : 84);
-  const underHero = 368;
+  const underHero = 440;
   const archH = fit
-    ? Math.max(176, Math.min(archNatural, Math.round(promptTop - 12 - archTop - underHero)))
+    ? Math.max(132, Math.min(archNatural, Math.round(promptTop - 12 - archTop - underHero)))
     : archNatural;
   const searching = productQuery.trim().length > 0;
   const closeSearch = () => { setSearchOpen(false); setProductQuery(''); };
@@ -126,7 +126,7 @@ export default function FarmPage() {
                 {farm.handoffs ? enabledMethods(farm.handoffs).map((id) => (
                   <Text key={id} style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 6, textAlign: 'center' }}>{methodInstructions(id, farm.handoffs!, false)}</Text>
                 )) : null}
-                <View style={{ flexDirection: 'row', gap: desktop ? 36 : 22, marginTop: 32 }}>
+                <View style={{ flexDirection: 'row', gap: desktop ? 36 : 22, marginTop: fit ? 12 : 32 }}>
                   <Stat n={farm.statValue} label={farm.statLabel} />
                   <Stat n={String(farm.productCount)} label="things in stock" />
                   <Stat n={miles(farm.milesAway)} label="from you" />

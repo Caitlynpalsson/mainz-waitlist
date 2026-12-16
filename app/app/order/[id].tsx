@@ -9,6 +9,7 @@ import { useStore } from '../../src/lib/store';
 import { dollars } from '../../src/lib/money';
 import { deliveryFeeLabel } from '../../../api/src/delivery';
 import { handoffPill, isHandoffId } from '../../../api/src/handoff';
+import { plainTimeCopy } from '../../../api/src/fulfillment';
 import { colors, useLayout } from '../../src/theme';
 
 type Order = {
@@ -42,6 +43,18 @@ type Order = {
   };
 };
 
+function rememberedPickup(farmName: string): string {
+  if (typeof sessionStorage === 'undefined') return '';
+  try {
+    const raw = sessionStorage.getItem('mainz.checkout');
+    const draft = raw ? JSON.parse(raw) as { summary?: { farm?: string; when?: string }[] } : null;
+    const row = draft?.summary?.find((item) => (item.farm || '') === farmName);
+    return plainTimeCopy(row?.when || '');
+  } catch {
+    return '';
+  }
+}
+
 function one(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] || '' : value || '';
 }
@@ -64,7 +77,8 @@ export default function OrderPage() {
   const order = data?.order;
   const foods = order?.groups.map((group) => group.lines.map((line) => line.name).join(', ')).filter(Boolean).join(', ') || 'your food';
   const farm = order?.groups[0]?.farmName?.toLowerCase() || 'the farm';
-  const when = order?.groups[0]?.windowLabel ? `${order.groups[0].fulfillment} ${order.groups[0].windowLabel}` : 'on the way';
+  const remembered = rememberedPickup(farm);
+  const when = remembered || (order?.groups[0]?.windowLabel ? plainTimeCopy(`${order.groups[0].fulfillment} ${order.groups[0].windowLabel}`) : 'on the way');
   const readyLine = `you're all set. ${foods.toLowerCase()} from ${farm}, ${when}. questions? text 972-510-3326.`;
   const paid = order?.paymentStatus === 'paid_test' || (paidFlag && !paymentIntent);
   const failed = redirectStatus === 'failed' && order?.paymentStatus !== 'paid_test';
@@ -113,7 +127,7 @@ export default function OrderPage() {
               {order.groups.map((group) => (
                 <View key={group.farmName} style={{ marginTop: 28 }}>
                   <Text style={{ fontFamily: 'Inter', fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.gray }}>
-                    {group.farmName.toLowerCase()} · {group.method && isHandoffId(group.method) ? `${handoffPill(group.method)} ${group.windowLabel}` : `${group.fulfillment} ${group.windowLabel}`}
+                    {group.farmName.toLowerCase()} · {rememberedPickup(group.farmName.toLowerCase()) || plainTimeCopy(group.method && isHandoffId(group.method) ? `${handoffPill(group.method)} ${group.windowLabel}` : `${group.fulfillment} ${group.windowLabel}`)}
                   </Text>
                   {group.methodNote ? <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 4 }}>{group.methodNote}</Text> : null}
                   {group.lines.map((line) => (
