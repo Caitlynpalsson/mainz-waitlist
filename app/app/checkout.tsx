@@ -56,7 +56,7 @@ const appearance = {
     fontSizeBase: '16px',
   },
   rules: {
-    '.Label': { fontWeight: '600', fontSize: '13px' },
+    '.Label': { fontWeight: '600', fontSize: '13px', textTransform: 'lowercase', color: '#14213D' },
     '.Input': { border: '1px solid #8A909E', borderRadius: '999px', padding: '14px 16px', boxShadow: 'none' },
     '.Input:focus': { border: '2px solid #14213D', boxShadow: 'none' },
     '.Tab': { border: '1px solid #E3DBC8', boxShadow: 'none' },
@@ -178,7 +178,7 @@ export default function CheckoutPage() {
         const key = config.stripePublishableKey || '';
         const amount = amountRef.current;
         if (!key.startsWith('pk_test_') || amount < 50) throw new Error('payment form is not ready');
-        const stripe = await loadStripe(key);
+        const stripe = await loadStripe(key, { developerTools: { assistant: { enabled: false } } });
         if (!stripe || dead) throw new Error('stripe.js did not load');
         const elements = stripe.elements({
           mode: 'payment',
@@ -186,7 +186,8 @@ export default function CheckoutPage() {
           currency: 'usd',
           appearance,
           loader: 'never',
-          excludedPaymentMethodTypes: ['klarna'],
+          allowedPaymentMethodTypes: ['card'],
+          excludedPaymentMethodTypes: ['klarna', 'cashapp', 'amazon_pay', 'us_bank_account', 'link'],
           paymentMethodOptions: {
             link: { setup_future_usage: 'none' },
           },
@@ -231,7 +232,7 @@ export default function CheckoutPage() {
         mounted.push(link);
         const payment = elements.create('payment', {
           layout: { type: 'accordion', defaultCollapsed: false, radios: 'if_multiple', spacedAccordionItems: false },
-          paymentMethodOrder: ['card', 'us_bank_account', 'cashapp'],
+          paymentMethodOrder: ['card'],
           wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
           walletOptions: { phoneNumberRequired: false },
           fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } },
@@ -605,9 +606,10 @@ const field = {
   backgroundColor: '#FFFDF8',
   borderWidth: 1,
   borderColor: '#E3DBC8',
-  borderRadius: 12,
+  borderRadius: 999,
+  minHeight: 48,
   paddingVertical: 14,
-  paddingHorizontal: 12,
+  paddingHorizontal: 16,
   marginTop: 6,
 };
 const fieldBad = { borderWidth: 2, borderColor: fieldErrorColor };
