@@ -8,6 +8,7 @@ import mosida from '../../../api/samples/mosida-market-fulfillment.json';
 import papa from '../../../api/samples/papa-bears-honey-fulfillment.json';
 import poorBoy from '../../../api/samples/poor-boy-farms-fulfillment.json';
 import utahMeat from '../../../api/samples/utah-natural-meat-fulfillment.json';
+import { chooseDemoStops, SAMPLE_MATCHERS } from '../../../api/src/demoStops';
 import { lookupPickupTime, parseFulfillment, pickupSpotNote, pickupStopKey, pickupStopView, readPickupTimes, type ConfirmedPickup, type PickupOption, type PickupTimeSave } from '../../../api/src/fulfillment';
 import { api } from './api';
 
@@ -23,18 +24,23 @@ export function pickupFlagLine(flag: PickupFlag): string {
   return [flag.name, flag.town, 'needs time'].filter(Boolean).join(' · ');
 }
 
-const SAMPLES: { test: (name: string) => boolean; raw: unknown }[] = [
-  { test: (name) => name.includes('87') || name.includes('anderson'), raw: farms87 },
-  { test: (name) => name.includes('bar w') || name.includes('bar-w'), raw: barW },
-  { test: (name) => name.includes('hidden hillside'), raw: hillside },
-  { test: (name) => name.includes('homer'), raw: homer },
-  { test: (name) => name.includes('knight'), raw: knight },
-  { test: (name) => name.includes('mcarthur'), raw: mcarthur },
-  { test: (name) => name.includes('mosida'), raw: mosida },
-  { test: (name) => name.includes('papa bear'), raw: papa },
-  { test: (name) => name.includes('poor boy'), raw: poorBoy },
-  { test: (name) => name.includes('utah natural'), raw: utahMeat },
-];
+const SAMPLE_FILES: Record<string, unknown> = {
+  '87': farms87,
+  'bar-w': barW,
+  'hidden-hillside': hillside,
+  homer,
+  knight,
+  mcarthur,
+  mosida,
+  'papa-bear': papa,
+  'poor-boy': poorBoy,
+  'utah-natural': utahMeat,
+};
+
+const SAMPLES = SAMPLE_MATCHERS.map((item) => ({
+  test: item.test,
+  stops: parseFulfillment(SAMPLE_FILES[item.id]).options.map(pickupStopView),
+}));
 
 export type PickupStopRow = ReturnType<typeof pickupStopView>;
 
@@ -99,13 +105,15 @@ export function notedPickup(farmName: string, option: PickupOption, accountId = 
   return pickupSpotNote(option, confirmFor(farmName, option, accountId));
 }
 
-export function demoStops(farmName: string, apiStops?: PickupStopRow[] | null, forceSample = ''): { stops: PickupStopRow[]; fromSample: boolean } {
-  if (apiStops && apiStops.length) return { stops: apiStops, fromSample: false };
-  if (!PICKUP_TIMES_DEMO) return { stops: [], fromSample: false };
-  const forced = forceSample.toLowerCase();
-  const sample = SAMPLES.find((item) => forced ? item.test(forced) : item.test(farmName.toLowerCase()));
-  if (!sample) return { stops: [], fromSample: false };
-  return { stops: parseFulfillment(sample.raw).options.map(pickupStopView), fromSample: true };
+export function demoStops(farmName: string, apiStops?: PickupStopRow[] | null, forceSample = '', matchName = false): { stops: PickupStopRow[]; fromSample: boolean } {
+  return chooseDemoStops({
+    farmName,
+    apiStops,
+    forceSample,
+    matchName,
+    samples: SAMPLES,
+    demoMode: PICKUP_TIMES_DEMO,
+  });
 }
 
 export function stopsFromPills(pills: string[]): PickupStopRow[] {

@@ -527,7 +527,7 @@ export default function ListingApproval() {
                 ))}
               </View>
             )}
-            <LabeledField label="Search foods" value={query} onChange={setQuery} autoCapitalize="none" inputMode="search" />
+            <LabeledField label="search foods" placeholder="" value={query} onChange={setQuery} autoCapitalize="none" inputMode="search" />
             {query.trim() ? [...foods].filter((food) => !data.products.some((product) => product.name.trim().toLowerCase() === food.name.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8).map((food) => (
               <Pressable key={food.id} accessibilityRole="button" accessibilityLabel={food.name} onPress={() => { setPicked(food); setDraftPrice(''); }} style={{ paddingVertical: 10, minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: picked?.id === food.id ? colors.navy : '#3E4654', fontWeight: picked?.id === food.id ? '600' : '400' }}>{food.name.charAt(0).toUpperCase() + food.name.slice(1)}</Text>
@@ -888,6 +888,7 @@ function LabeledField({
   onChange,
   onBlur,
   error = '',
+  placeholder,
   autoCapitalize = 'sentences',
   autoComplete,
   inputMode,
@@ -899,6 +900,8 @@ function LabeledField({
   onChange: (value: string) => void;
   onBlur?: () => void;
   error?: string;
+  /** Set to "" when the label above the field is enough. */
+  placeholder?: string;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   autoComplete?: 'organization' | 'name' | 'postal-address-locality' | 'off';
   inputMode?: 'text' | 'search' | 'decimal' | 'email';
@@ -915,7 +918,7 @@ function LabeledField({
         onChangeText={onChange}
         onBlur={onBlur}
         onContentSizeChange={multiline ? (event) => setLines(Math.max(72, Math.ceil(event.nativeEvent.contentSize.height))) : undefined}
-        placeholder={label}
+        placeholder={placeholder ?? label}
         placeholderTextColor="#3E4654"
         autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}

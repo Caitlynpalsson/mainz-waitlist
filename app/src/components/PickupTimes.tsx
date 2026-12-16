@@ -34,7 +34,7 @@ export function PickupTimes({
   const stopKey = (stops || []).map((stop) => stop.key).join('|');
   const pillKey = pills.join('|');
   const source = useMemo(() => {
-    const loaded = demoStops(farmName, stops, forceSample);
+    const loaded = demoStops(farmName, stops, forceSample, kind === 'listing');
     const rows = loaded.stops.length ? loaded.stops : stopsFromPills(pills);
     return { fromSample: loaded.fromSample && !stops?.length, stops: rows };
   }, [farmName, stopKey, pillKey, forceSample]);
@@ -82,7 +82,7 @@ export function PickupTimes({
   const buttonStyle = compact ? [button, { marginTop: 4, minHeight: 40 }] : button;
   return (
     <View style={cardStyle}>
-      <Text style={title}>pickup times{compact && (source.fromSample || forceSample) ? ' · sample' : ''}</Text>
+      <Text style={title}>pickup times</Text>
       <Text style={[quiet, compact ? { marginTop: 2 } : null]}>
         {compact ? '' : (source.fromSample || forceSample ? 'sample pickup spots. ' : '')}
         tap looks right, or change the day and time.
