@@ -7,10 +7,10 @@ import {
   checkoutSpots,
   pickupChoiceLabel,
   checkoutPillLabels,
-  pickupSpotNote,
   zipPillLabel,
   type PickupOption,
 } from '../../../api/src/fulfillment';
+import { confirmFor, flagUnconfirmedPickup, notedPickup } from '../lib/pickupTimesDemo';
 import type { Fulfillment } from '../lib/orderMath';
 import { colors } from '../theme';
 import { IconPin } from './icons';
@@ -137,7 +137,7 @@ export function WhereStep({
           })}
         </View>
       ) : null}
-      {!delivering && hasSpots && selected ? <Text style={note}>{pickupSpotNote(selected)}</Text> : null}
+      {!delivering && hasSpots && selected ? <Text style={note}>{notedPickup('', selected)}</Text> : null}
       {delivering && (deliverySlots || []).length ? (
         <View style={pillRow}>
           {deliverySlots!.map((slot) => (
@@ -157,7 +157,15 @@ export function WhereStep({
         />
       ) : null}
       <View style={{ marginTop: 22 }}>
-        <PrimaryButton label="continue to your info" disabled={!ready} onPress={onContinue} />
+        <PrimaryButton label="continue to your info" disabled={!ready} onPress={() => {
+          if (!delivering && selected) {
+            const saved = confirmFor('', selected);
+            if (!(saved?.confirmed && (saved.time || '').trim())) {
+              flagUnconfirmedPickup(selected.name.toLowerCase(), notedPickup('', selected));
+            }
+          }
+          onContinue();
+        }} />
       </View>
     </View>
   );

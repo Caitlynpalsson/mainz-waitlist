@@ -15,6 +15,7 @@ import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handof
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
 import { colors, useLayout } from '../src/theme';
+import { useInstallBarHeight } from '../src/lib/overlay';
 import { PickupTimes } from '../src/components/PickupTimes';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
@@ -63,6 +64,7 @@ type Me = {
 export default function Dashboard() {
   const params = useLocalSearchParams<{ token?: string; guide?: string; demoStops?: string }>();
   const { desktop } = useLayout();
+  const installHeight = useInstallBarHeight();
   const [token, setToken] = useState('');
   const [draft, setDraft] = useState('');
   const [me, setMe] = useState<Me | null>(null);
@@ -279,14 +281,14 @@ export default function Dashboard() {
 
   return (
     <Shell top="bar" title="your stand">
-      <Wrap style={{ paddingTop: desktop ? 56 : 20, paddingBottom: 120 }}>
+      <Wrap style={{ paddingTop: desktop ? 56 : 20, paddingBottom: 120 + (installHeight ? installHeight + 48 : 0) }}>
         <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
           {me ? (
             <>
               <Text style={farmName}>{me.farm.name.toLowerCase()}</Text>
               <View style={{ marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: me.farm.active ? polish.sageBg : polish.sand }}>
                 <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: me.farm.active ? polish.sage : polish.ink2 }}>
-                  {me.farm.status === 'approved' ? (me.farm.active ? 'live' : 'approved, still hidden') : 'in review'}
+                  {me.farm.status === 'approved' ? (me.farm.active ? 'open' : 'approved, still hidden') : 'in review'}
                 </Text>
               </View>
               <PickupTimes farmName={me.farm.name} accountId={token} kind="farm" stops={me.farm.pickupStops} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} />

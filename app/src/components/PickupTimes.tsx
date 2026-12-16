@@ -61,7 +61,7 @@ export function PickupTimes({
       time: item.time,
       confirmed: true,
     }));
-    void persistPickupTimes({ kind, id: accountId, farmName, times });
+    void persistPickupTimes({ kind, id: accountId, farmName, times, replaceKeys: rows.map((item) => item.key) });
   }
 
   if (!source.stops.length) {
@@ -77,7 +77,7 @@ export function PickupTimes({
     <View style={card}>
       <Text style={title}>pickup times</Text>
       <Text style={quiet}>
-        {source.fromSample ? 'sample stops for this name, so you can try the screen. ' : ''}
+        {source.fromSample || forceSample ? 'sample pickup spots. ' : ''}
         tap looks right, or change the day and time.
         {PICKUP_TIMES_DEMO ? ' saved on this phone only. the shared database is not changed.' : ''}
       </Text>
@@ -88,26 +88,24 @@ export function PickupTimes({
         return (
           <View key={row.key} style={spot}>
             <Text style={spotName}>{row.name.toLowerCase()}{row.town ? ` · ${row.town}` : ''}</Text>
-            <View style={fields}>
-              <TextInput
-                value={row.day}
-                onChangeText={(day) => setRows(rows.map((item, i) => i === index ? { ...item, day, confirmed: false } : item))}
-                placeholder="day"
-                placeholderTextColor={colors.gray}
-                autoCapitalize="none"
-                accessibilityLabel={`day for ${row.name}`}
-                style={field}
-              />
-              <TextInput
-                value={row.time}
-                onChangeText={(time) => setRows(rows.map((item, i) => i === index ? { ...item, time, confirmed: false } : item))}
-                placeholder="time"
-                placeholderTextColor={colors.gray}
-                autoCapitalize="none"
-                accessibilityLabel={`time for ${row.name}`}
-                style={[field, { flex: 1 }]}
-              />
-            </View>
+            <TextInput
+              value={row.day}
+              onChangeText={(day) => setRows(rows.map((item, i) => i === index ? { ...item, day, confirmed: false } : item))}
+              placeholder="day"
+              placeholderTextColor={colors.gray}
+              autoCapitalize="none"
+              accessibilityLabel={`day for ${row.name}`}
+              style={field}
+            />
+            <TextInput
+              value={row.time}
+              onChangeText={(time) => setRows(rows.map((item, i) => i === index ? { ...item, time, confirmed: false } : item))}
+              placeholder="time"
+              placeholderTextColor={colors.gray}
+              autoCapitalize="none"
+              accessibilityLabel={`time for ${row.name}`}
+              style={field}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={label}
@@ -129,8 +127,7 @@ const title = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as
 const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: '#3E4654', marginTop: 6 };
 const spot = { marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E3DBC8' };
 const spotName = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
-const fields = { flexDirection: 'row' as const, gap: 8, marginTop: 8 };
-const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, backgroundColor: colors.white, borderRadius: 999, minHeight: 44, paddingHorizontal: 14, minWidth: 72 };
+const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, backgroundColor: colors.white, borderRadius: 999, minHeight: 44, marginTop: 8, paddingHorizontal: 16, width: '100%' as const };
 const button = { marginTop: 10, minHeight: 44, borderRadius: 999, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const buttonQuiet = { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.navy };
 const buttonText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.white };

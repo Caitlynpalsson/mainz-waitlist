@@ -8,7 +8,7 @@ import mosida from '../../../api/samples/mosida-market-fulfillment.json';
 import papa from '../../../api/samples/papa-bears-honey-fulfillment.json';
 import poorBoy from '../../../api/samples/poor-boy-farms-fulfillment.json';
 import utahMeat from '../../../api/samples/utah-natural-meat-fulfillment.json';
-import { findPickupTime, parseFulfillment, pickupSpotNote, pickupStopKey, pickupStopView, readPickupTimes, type ConfirmedPickup, type PickupOption, type PickupTimeSave } from '../../../api/src/fulfillment';
+import { lookupPickupTime, parseFulfillment, pickupSpotNote, pickupStopKey, pickupStopView, readPickupTimes, type ConfirmedPickup, type PickupOption, type PickupTimeSave } from '../../../api/src/fulfillment';
 import { api } from './api';
 
 /** Preview shares the live database. Confirmations stay on this phone unless this is set to 1. */
@@ -52,21 +52,33 @@ function readAll(): Record<string, PickupTimeSave[]> {
 
 export function savedPickupTimes(farmName: string, accountId = ''): PickupTimeSave[] {
   const all = readAll();
-  return all[accountKey(farmName, accountId)] || all[accountKey(farmName)] || [];
+  const merged = new Map<string, PickupTimeSave>();
+  for (const key of [accountKey(farmName, accountId), accountKey(farmName), 'stops']) {
+    for (const row of all[key] || []) merged.set(row.key, row);
+  }
+  return [...merged.values()];
 }
 
-export function savePickupTimes(farmName: string, times: PickupTimeSave[], accountId = ''): void {
+export function savePickupTimes(farmName: string, times: PickupTimeSave[], accountId = '', replaceKeys: string[] = []): void {
   if (typeof localStorage === 'undefined') return;
   const all = readAll();
-  const key = accountKey(farmName, accountId);
-  all[key] = readPickupTimes(times);
-  all[accountKey(farmName)] = all[key];
+  const next = readPickupTimes(times);
+  const drop = new Set(replaceKeys);
+  const merged = new Map<string, PickupTimeSave>();
+  for (const row of all.stops || []) {
+    if (drop.has(row.key) && !next.some((item) => item.key === row.key)) continue;
+    merged.set(row.key, row);
+  }
+  for (const row of next) merged.set(row.key, row);
+  all.stops = [...merged.values()];
+  all[accountKey(farmName, accountId)] = next;
+  all[accountKey(farmName)] = next;
   localStorage.setItem(SAVE_KEY, JSON.stringify(all));
 }
 
 /** Demo mode never calls the Worker. Live mode also keeps a phone copy, then posts. */
-export async function persistPickupTimes(input: { kind: 'farm' | 'listing'; id: string; farmName: string; times: PickupTimeSave[] }): Promise<void> {
-  savePickupTimes(input.farmName, input.times, input.id);
+export async function persistPickupTimes(input: { kind: 'farm' | 'listing'; id: string; farmName: string; times: PickupTimeSave[]; replaceKeys?: string[] }): Promise<void> {
+  savePickupTimes(input.farmName, input.times, input.id, input.replaceKeys || []);
   if (PICKUP_TIMES_DEMO || !input.id) return;
   if (input.kind === 'farm') {
     await api('/api/farm/pickup-times', { method: 'POST', headers: { 'x-farm-token': input.id }, body: JSON.stringify({ times: input.times }) });
@@ -75,8 +87,8 @@ export async function persistPickupTimes(input: { kind: 'farm' | 'listing'; id: 
   await api(`/api/listings/${input.id}/pickup-times`, { method: 'POST', body: JSON.stringify({ times: input.times }) });
 }
 
-export function confirmFor(farmName: string, option: PickupOption, accountId = ''): ConfirmedPickup | null {
-  return findPickupTime(savedPickupTimes(farmName, accountId), option);
+export function confirmFor(_farmName: string, option: PickupOption, _accountId = ''): ConfirmedPickup | null {
+  return lookupPickupTime(readAll(), option);
 }
 
 export function notedPickup(farmName: string, option: PickupOption, accountId = ''): string {

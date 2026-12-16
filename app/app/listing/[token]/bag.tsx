@@ -10,7 +10,8 @@ import { priceGroups } from '../../../src/lib/orderMath';
 import { usePreviewBag } from '../../../src/lib/previewBag';
 import { colors, useLayout } from '../../../src/theme';
 import { PREVIEW_PAY_LINE } from '../../../../api/src/listing';
-import { digitsZip, pickupCardLine, pickupChoiceLabel, showDeliveryFee, shownCheckoutTotals, type PickupOption } from '../../../../api/src/fulfillment';
+import { digitsZip, pickupChoiceLabel, showDeliveryFee, shownCheckoutTotals, type PickupOption } from '../../../../api/src/fulfillment';
+import { notedPickup } from '../../../src/lib/pickupTimesDemo';
 import { usePlace } from '../../../src/lib/place';
 
 type Quote = {
@@ -173,7 +174,7 @@ export default function PreviewBag() {
                 <Text style={note}>
                   {delivering
                     ? `delivery ${bag.windowLabel || slots[0]?.label || ''}`.trim()
-                    : (selected ? pickupCardLine(selected) : 'pickup')}
+                    : (selected ? notedPickup('', selected) : 'pickup')}
                 </Text>
                 <View style={{ marginTop: 22, gap: 10 }}>
                   <Fee label="to the farmers" value={dollars(money.merchandiseCents)} />

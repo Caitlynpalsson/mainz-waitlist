@@ -461,7 +461,18 @@ export function readPickupTimes(raw: unknown): PickupTimeSave[] {
 }
 
 export function findPickupTime(saved: PickupTimeSave[], option: PickupOption): PickupTimeSave | null {
-  return saved.find((row) => row.key === pickupStopKey(option)) || null;
+  const key = pickupStopKey(option);
+  return saved.find((row) => row.key === key) || null;
+}
+
+/** One stop id matches across setup, the dashboard, and every bag, even if each screen stored it under a different farm name. */
+export function lookupPickupTime(stores: Record<string, PickupTimeSave[]>, option: PickupOption): PickupTimeSave | null {
+  const key = pickupStopKey(option);
+  for (const list of Object.values(stores)) {
+    const hit = list.find((row) => row.key === key);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** An order needs the team to ask the farm when that stop has no confirmed clock time. */

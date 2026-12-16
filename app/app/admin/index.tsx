@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { PIPELINE_STAGES } from '../../../api/src/review';
 import { listingInvite, payPrefLabel } from '../../../api/src/listing';
 import { Shell } from '../../src/components/chrome';
@@ -100,7 +100,7 @@ export default function AdminHome() {
   const [openProducts, setOpenProducts] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [localFlags, setLocalFlags] = useState(readPickupFlags());
-  useEffect(() => { setLocalFlags(readPickupFlags()); }, []);
+  useFocusEffect(useCallback(() => { setLocalFlags(readPickupFlags()); }, []));
   const [reps, setReps] = useState<RepAdmin | null>(null);
   const [rate, setRate] = useState('');
   const [repLink, setRepLink] = useState('');
@@ -277,7 +277,7 @@ export default function AdminHome() {
         <View style={[banner, { backgroundColor: colors.cream }]}>
           <Text style={bannerText}>needs pickup time from farm</Text>
           <Text style={quiet}>these demo flags stay on this phone. they are not in the shared database.</Text>
-          {localFlags.length === 0 ? <Text style={quiet}>none yet. place a pickup order for a stop the farm has not confirmed.</Text> : null}
+          {localFlags.length === 0 ? <Text style={quiet}>none yet. flags show when a shopper picks a spot the farm hasn't confirmed.</Text> : null}
           {localFlags.map((flag) => (
             <Text key={`${flag.farm}-${flag.spot}`} style={small}>{flag.farm} · {flag.spot}</Text>
           ))}

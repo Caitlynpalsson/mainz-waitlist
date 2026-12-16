@@ -144,7 +144,15 @@ export default function ListingApproval() {
       setFarmerNames(next.farmerNames);
       setTown(next.location);
       setStory(next.story);
-      setFilling(next.needsForm && next.status !== 'farm_approved' && next.status !== 'farm_denied');
+      const pinProducts = params.guide === 'products';
+      if (pinProducts) {
+        setGuideOpen(true);
+        setSetupFocus('products');
+        setFilling(true);
+        setStep(null);
+      } else {
+        setFilling(next.needsForm && next.status !== 'farm_approved' && next.status !== 'farm_denied');
+      }
       setOpened(true);
     }
   }
