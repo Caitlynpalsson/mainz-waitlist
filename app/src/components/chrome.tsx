@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useInstallBar } from '../lib/overlay';
+import { useInstallBarHeight } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 import { usePlace } from '../lib/place';
 import { useStore } from '../lib/store';
@@ -43,12 +43,16 @@ export function Shell({
 }) {
   const { desktop } = useLayout();
   const insets = useSafeAreaInsets();
-  const installBar = useInstallBar();
+  const installHeight = useInstallBarHeight();
   const tabs = !desktop && showTabs && !!tab;
   const tabBarHeight = tabs ? 64 + Math.max(insets.bottom, 12) : 0;
   const dockSpace = !desktop && dock ? 92 : 0;
-  const installSpace = installBar ? 84 : 0;
-  const bottomPad = (tabBarHeight ? tabBarHeight + 12 : 32 + insets.bottom) + (dock ? dockSpace + 12 : 0) + installSpace;
+  // The prompt is fixed above the tab bar. End the scroll view at its top edge so page text never sits under it.
+  const promptClearance = installHeight > 0 ? 64 + Math.max(insets.bottom, 12) + 12 + installHeight : 0;
+  const scrollMargin = promptClearance > 0 ? promptClearance + (dock ? dockSpace + 12 : 0) : 0;
+  const bottomPad = scrollMargin > 0
+    ? 16
+    : (tabBarHeight ? tabBarHeight + 12 : 32 + insets.bottom) + (dock ? dockSpace + 12 : 0);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -74,7 +78,7 @@ export function Shell({
         </View>
       ) : null}
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, marginBottom: scrollMargin }}
         contentContainerStyle={{ paddingBottom: bottomPad }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
@@ -88,7 +92,7 @@ export function Shell({
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: tabs ? tabBarHeight : Math.max(insets.bottom, 0),
+          bottom: promptClearance > 0 ? promptClearance + 12 : (tabs ? tabBarHeight : Math.max(insets.bottom, 0)),
           paddingTop: 12,
           paddingHorizontal: 20,
           paddingBottom: tabs ? 12 : Math.max(insets.bottom, 12),

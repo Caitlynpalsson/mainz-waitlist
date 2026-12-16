@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 let overlays = 0;
 let installBar = false;
+let installBarHeight = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -34,12 +35,18 @@ export function useOverlayOpen(): boolean {
   return useSyncExternalStore(subscribe, () => overlays > 0, () => false);
 }
 
-export function setInstallBar(visible: boolean) {
-  if (installBar === visible) return;
+export function setInstallBar(visible: boolean, height?: number) {
+  const nextHeight = visible ? (height ?? (installBarHeight || 96)) : 0;
+  if (installBar === visible && installBarHeight === nextHeight) return;
   installBar = visible;
+  installBarHeight = nextHeight;
   emit();
 }
 
 export function useInstallBar(): boolean {
   return useSyncExternalStore(subscribe, () => installBar, () => false);
+}
+
+export function useInstallBarHeight(): number {
+  return useSyncExternalStore(subscribe, () => installBarHeight, () => 0);
 }

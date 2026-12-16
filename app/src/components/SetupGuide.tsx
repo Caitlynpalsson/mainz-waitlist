@@ -22,7 +22,7 @@ import {
   type SetupLook,
 } from '../../../api/src/guide';
 import { LetterLook, OfficialLook, PageLook } from './setupLooks';
-import { useInstallBar, useOverlay } from '../lib/overlay';
+import { useInstallBar, useInstallBarHeight, useOverlay } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 
 export function SetupGuide({
@@ -68,6 +68,7 @@ export function SetupGuide({
   const [open, setOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
   const installBar = useInstallBar();
+  const installHeight = useInstallBarHeight();
   const controlled = onOpenedChange != null;
   const shown = controlled ? !!opened : open;
   useOverlay(shown);
@@ -114,7 +115,8 @@ export function SetupGuide({
     : facts;
   const view = guideView(audience, pageFacts, state);
   const faqs = GUIDE_FAQS.filter((item) => item.audiences.includes(audience));
-  const bottom = Math.max(insets.bottom, 12) + 12 + (installBar && !shown ? 76 : 0);
+  const promptTop = installBar && !shown ? 64 + Math.max(insets.bottom, 12) + 12 + installHeight : 0;
+  const bottom = Math.max(promptTop + 12, Math.max(insets.bottom, 12) + 12);
   const scrollMax = Math.max(220, Math.round(height * 0.86) - 168);
 
   function goTo(href: string) {

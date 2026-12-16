@@ -38,6 +38,11 @@ export function InstallPrompt() {
     return () => setInstallBar(false);
   }, [visible]);
 
+  function measure(height: number) {
+    const next = Math.ceil(height);
+    if (next > 0) setInstallBar(true, next);
+  }
+
   if (!visible) return null;
 
   function dismiss() {
@@ -46,7 +51,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <View accessibilityRole="summary" accessibilityLabel="add the main course to your home screen" style={[bar, { bottom: tabBar + 12 }]}>
+    <View accessibilityRole="summary" accessibilityLabel="add the main course to your home screen" onLayout={(event) => measure(event.nativeEvent.layout.height)} style={[bar, { bottom: tabBar + 12 }]}>
       <Text style={copy}>add the main course to your home screen.</Text>
       {event ? (
         <Pressable accessibilityRole="button" accessibilityLabel="add to home screen" onPress={() => { void event.prompt().then(dismiss); }} style={button}>
