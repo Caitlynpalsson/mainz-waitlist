@@ -57,6 +57,7 @@ const appearance = {
   },
   rules: {
     '.Label': { fontWeight: '600', fontSize: '13px', textTransform: 'lowercase', color: '#14213D' },
+    '.Error': { textTransform: 'lowercase' },
     '.Input': { border: '1px solid #8A909E', borderRadius: '999px', padding: '14px 16px', boxShadow: 'none' },
     '.Input:focus': { border: '2px solid #14213D', boxShadow: 'none' },
     '.Tab': { border: '1px solid #E3DBC8', boxShadow: 'none' },
@@ -186,8 +187,8 @@ export default function CheckoutPage() {
           currency: 'usd',
           appearance,
           loader: 'never',
+          // This Stripe.js release rejects paymentMethodTypes, and rejects allowed types combined with excluded types. Card keeps express wallets.
           allowedPaymentMethodTypes: ['card'],
-          excludedPaymentMethodTypes: ['klarna', 'cashapp', 'amazon_pay', 'us_bank_account', 'link'],
           paymentMethodOptions: {
             link: { setup_future_usage: 'none' },
           },
@@ -302,7 +303,7 @@ export default function CheckoutPage() {
         if (amount >= 50) pay.elements.update({ amount });
         const submitted = await pay.elements.submit();
         if (submitted.error) {
-          const message = submitted.error.message || 'check the card and try again.';
+          const message = shopperNote(submitted.error.message || 'check the card and try again.');
           setNote(message);
           return message;
         }
@@ -330,7 +331,7 @@ export default function CheckoutPage() {
         redirect: 'if_required',
       });
       if (result.error) {
-        const message = result.error.message || 'that payment did not go through.';
+        const message = shopperNote(result.error.message || 'that payment did not go through.');
         setNote(message);
         return message;
       }
@@ -417,6 +418,7 @@ export default function CheckoutPage() {
                   {nameError ? <Text style={fieldErr}>{nameError}</Text> : null}
                 </View>
                 <View nativeID="checkout-email" collapsable={false} style={{ marginTop: 14 }}>
+                  {linkDown ? <Text style={labelText}>email</Text> : null}
                   {linkDown ? (
                     <TextInput
                       ref={setEmailInput}
@@ -551,6 +553,10 @@ function CardSkeleton() {
   );
 }
 
+function shopperNote(message: string): string {
+  return message.trim().toLowerCase();
+}
+
 function publicHost(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname;
@@ -614,14 +620,14 @@ const field = {
 };
 const fieldBad = { borderWidth: 2, borderColor: fieldErrorColor };
 const linkFrame = { marginTop: 6, borderRadius: 12, borderWidth: 0, borderColor: 'transparent' as const };
-const fieldErr = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, marginTop: 4 };
+const fieldErr = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, marginTop: 4, textTransform: 'lowercase' as const };
 const boneLabel = { height: 10, width: 88, borderRadius: 6, backgroundColor: '#E7E1D2' };
 const boneField = { height: 48, borderRadius: 12, backgroundColor: '#F6F1E4' };
-const dockHint = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginBottom: 8 };
+const dockHint = { fontFamily: 'Inter' as const, color: fieldErrorColor, fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginBottom: 8, textTransform: 'lowercase' as const };
 const eyebrow = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, color: '#4A5568', marginTop: 24 };
 const item = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
 const meta = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'left' as const, marginTop: 2 };
 const hair = { height: 1, backgroundColor: colors.hair, marginTop: 12 };
 const buttonText = { fontFamily: 'Inter' as const, color: colors.white, fontSize: 15, fontWeight: '600' as const };
 const secure = { fontFamily: 'Inter' as const, fontSize: 12, color: colors.gray, textAlign: 'center' as const, marginTop: 12 };
-const errorText = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: fieldErrorColor, marginTop: 12 };
+const errorText = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: fieldErrorColor, marginTop: 12, textTransform: 'lowercase' as const };
