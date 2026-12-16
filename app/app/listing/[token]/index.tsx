@@ -17,6 +17,7 @@ import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_T
 import { PhotoTask, SetupTaskFrame, keyboardFocus, useKeyboardFocusRing } from '../../../src/components/setupTask';
 import { prepareFarmerPhoto } from '../../../src/lib/uploadPhoto';
 import { SetupGuide } from '../../../src/components/SetupGuide';
+import { PickupTimes } from '../../../src/components/PickupTimes';
 import { openUrl } from '../../../src/lib/nativeShell';
 import { shopOrigin } from '../../../../api/src/nativeLinks';
 import { useOverlay } from '../../../src/lib/overlay';
@@ -39,6 +40,7 @@ type Listing = {
   pickupDays?: string;
   deliveryDay?: string;
   pickupPreview?: string[];
+  pickupStops?: { key: string; name: string; town: string; schedule: string; day: string; time: string; cutoff: string; windows: string[]; zip: string; address: string }[];
   pickupLine?: string;
   meetLine?: string;
   onboarding?: OnboardingAnswers & { done?: boolean };
@@ -49,7 +51,7 @@ type Listing = {
 
 
 export default function ListingApproval() {
-  const params = useLocalSearchParams<{ token: string; preview_step?: string; payout?: string; guide?: string; look?: string }>();
+  const params = useLocalSearchParams<{ token: string; preview_step?: string; payout?: string; guide?: string; look?: string; demoStops?: string }>();
   const token = params.token;
   const previewing = onboardingStep(params.preview_step);
   const [step, setStep] = useState<OnboardingStep | null>(previewing);
@@ -92,8 +94,14 @@ export default function ListingApproval() {
   const [profileTried, setProfileTried] = useState(false);
 
   useEffect(() => {
-    if (typeof params.guide === 'string' && params.guide) setGuideOpen(true);
-  }, [params.guide]);
+    if (typeof params.guide !== 'string' || !params.guide) return;
+    setGuideOpen(true);
+    if (setupLook(params.look) === 'page' && params.guide === 'products') {
+      setSetupFocus('products');
+      setFilling(true);
+      setStep(null);
+    }
+  }, [params.guide, params.look]);
 
   function setGuide(next: boolean) {
     setGuideOpen(next);
@@ -503,6 +511,7 @@ export default function ListingApproval() {
               </View>
             ))}
             {data.products.length ? null : <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: '#3E4654', marginTop: 16 }}>Nothing listed yet. Pick a common food, or search.</Text>}
+            <PickupTimes farmName={data.farmName} accountId={token} stops={data.pickupStops} pills={data.pickupPreview} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} />
             {query.trim() ? null : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
                 {['Eggs', 'Peaches', 'Honey', 'Tomatoes', 'Milk', 'Beef'].filter((name) => !data.products.some((product) => product.name.trim().toLowerCase() === name.toLowerCase())).map((name) => (

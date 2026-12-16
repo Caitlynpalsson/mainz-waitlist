@@ -10,6 +10,7 @@ import { api } from '../../src/lib/api';
 import { adminHeaders, useAdminToken } from '../../src/lib/adminAuth';
 import { dollars } from '../../src/lib/money';
 import { colors, useLayout } from '../../src/theme';
+import { readPickupFlags } from '../../src/lib/pickupTimesDemo';
 
 type Brief = {
   id: number;
@@ -83,6 +84,7 @@ type Dashboard = {
   topByUnits: { name: string; units: number; revenueCents: number }[];
   topByRevenue: { name: string; units: number; revenueCents: number }[];
   repeatBuyers: { name: string; email: string; phone: string; orders: number; totalCents: number }[];
+  pickupTimeFlags?: { farm: string; spot: string }[];
 };
 
 const stageLabel = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
@@ -97,6 +99,8 @@ export default function AdminHome() {
   const [copied, setCopied] = useState('');
   const [openProducts, setOpenProducts] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [localFlags, setLocalFlags] = useState(readPickupFlags());
+  useEffect(() => { setLocalFlags(readPickupFlags()); }, []);
   const [reps, setReps] = useState<RepAdmin | null>(null);
   const [rate, setRate] = useState('');
   const [repLink, setRepLink] = useState('');
@@ -270,12 +274,28 @@ export default function AdminHome() {
           <PrimaryButton label="open the desk" onPress={() => { auth.save().catch(() => undefined); }} />
         </View>
         {error ? <Text style={err}>{error}</Text> : null}
+        <View style={[banner, { backgroundColor: colors.cream }]}>
+          <Text style={bannerText}>needs pickup time from farm</Text>
+          <Text style={quiet}>these demo flags stay on this phone. they are not in the shared database.</Text>
+          {localFlags.length === 0 ? <Text style={quiet}>none yet. place a pickup order for a stop the farm has not confirmed.</Text> : null}
+          {localFlags.map((flag) => (
+            <Text key={`${flag.farm}-${flag.spot}`} style={small}>{flag.farm} · {flag.spot}</Text>
+          ))}
+        </View>
 
         {data ? (
           <>
             <View style={banner}>
               <Text style={bannerText}>{data.testLabel}</Text>
             </View>
+            {(data.pickupTimeFlags || []).length ? (
+              <View style={banner}>
+                <Text style={bannerText}>needs pickup time from farm</Text>
+                {(data.pickupTimeFlags || []).map((flag) => (
+                  <Text key={`${flag.farm}-${flag.spot}`} style={small}>{flag.farm.toLowerCase()} · {flag.spot}</Text>
+                ))}
+              </View>
+            ) : null}
             {data.overdue.length ? (
               <View style={[banner, { backgroundColor: '#F8E6E6' }]}>
                 <Text style={bannerText}>{data.overdue.length} overdue. {data.overdue.filter((farm) => farm.quarterlyOverdue).length ? 'includes a quarterly re-check.' : 'a goal time has passed.'}</Text>

@@ -15,6 +15,7 @@ import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handof
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
 import { colors, useLayout } from '../src/theme';
+import { PickupTimes } from '../src/components/PickupTimes';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
 type PackDay = { label: string; bags: number; packed: number; orders: PackOrder[] };
@@ -54,12 +55,13 @@ type Me = {
     handoffs?: Handoff;
     orderCutoffRaw?: string;
     windows: Windows;
+    pickupStops?: { key: string; name: string; town: string; schedule: string; day: string; time: string; cutoff: string; windows: string[]; zip: string; address: string }[];
   };
   products: Owned[];
 };
 
 export default function Dashboard() {
-  const params = useLocalSearchParams<{ token?: string; guide?: string }>();
+  const params = useLocalSearchParams<{ token?: string; guide?: string; demoStops?: string }>();
   const { desktop } = useLayout();
   const [token, setToken] = useState('');
   const [draft, setDraft] = useState('');
@@ -287,6 +289,7 @@ export default function Dashboard() {
                   {me.farm.status === 'approved' ? (me.farm.active ? 'live' : 'approved, still hidden') : 'in review'}
                 </Text>
               </View>
+              <PickupTimes farmName={me.farm.name} accountId={token} kind="farm" stops={me.farm.pickupStops} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} />
               <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: polish.sand, borderRadius: 12, padding: 4, width: '100%' }}>
                 {(['orders', 'payouts', 'setup'] as const).map((item) => (
                   <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: standTab === item }} onPress={() => setStandTab(item)} style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: standTab === item ? polish.card : 'transparent' }}>

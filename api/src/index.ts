@@ -6,7 +6,7 @@ import { groupLines, isShopVisible, priceGroups, type Fulfillment, type Incoming
 import { shopperCanSeeProduct, udafType } from './review';
 import { FARM_CUT_LINE, shopFlagsForUdafCheck, shopperHero } from './listing';
 import { deliveryFeeOnPlace, parseAddress } from './delivery';
-import { digitsZip, orderPickupOptions, parseFulfillment, pickupChoiceLabel, pickupDayLabel, pickupTownLine, shortTown } from './fulfillment';
+import { digitsZip, orderNeedsPickupTime, orderPickupOptions, parseFulfillment, pickupChoiceLabel, pickupDayLabel, pickupStopView, pickupTownLine, readPickupTimes, shortTown } from './fulfillment';
 import {
   anyOn,
   chooseMethod,
@@ -249,6 +249,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (method === 'POST' && listingConnect) return startListingConnect(env, listingConnect[1], await readJson(request));
   const listingConnectStatusPage = path.match(/^\/api\/listings\/([a-z0-9_]+)\/connect-status$/);
   if (method === 'GET' && listingConnectStatusPage) return listingConnectStatus(env, listingConnectStatusPage[1]);
+  const listingPickupTimes = path.match(/^\/api\/listings\/([a-z0-9_]+)\/pickup-times$/);
+  if (method === 'POST' && listingPickupTimes) return saveListingPickupTimes(env, listingPickupTimes[1], await readJson(request));
   const listingOnboarding = path.match(/^\/api\/listings\/([a-z0-9_]+)\/onboarding$/);
   if (method === 'POST' && listingOnboarding) return saveOnboarding(env, listingOnboarding[1], await readJson(request));
   const listingApprove = path.match(/^\/api\/listings\/([a-z0-9_]+)\/approve$/);
@@ -592,14 +594,19 @@ async function placeOrder(env: Env, body: CartBody): Promise<Response> {
     const sub = await env.DB.prepare(
       `INSERT INTO order_farms (
         order_id, farm_id, fulfillment, window_label, merchandise_cents, delivery_fee_cents,
-        platform_fee_cents, farm_transfer_cents, stripe_account_id, method, method_note
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        platform_fee_cents, farm_transfer_cents, stripe_account_id, method, method_note, needs_pickup_time
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       orderId, group.farmId, group.fulfillment, group.windowLabel,
       group.merchandiseCents, group.deliveryFeeCents, group.platformFeeCents, group.farmTransferCents,
       farm?.stripe_account_id || null,
       resolved.handoffMeta.get(group.farmId)?.method || '',
       [resolved.handoffMeta.get(group.farmId)?.note, resolved.handoffMeta.get(group.farmId)?.cooler].filter(Boolean).join(' '),
+      orderNeedsPickupTime(
+        resolved.pickupByFarm.get(group.farmId) || [],
+        (body.groups || []).find((item) => Number(item.farmId) === group.farmId)?.windowLabel || group.windowLabel,
+        resolved.pickupTimesByFarm.get(group.farmId) || [],
+      ) ? 1 : 0,
     ).run();
     for (const line of group.lines) {
       await env.DB.prepare(
@@ -854,11 +861,26 @@ async function setFarmPack(env: Env, farm: FarmRow, body: { orderFarmId?: unknow
   return farmPack(env, farm);
 }
 
+async function saveListingPickupTimes(env: Env, token: string, body: { times?: unknown }): Promise<Response> {
+  const row = await env.DB.prepare(`SELECT id FROM listing_drafts WHERE token = ?`).bind(token).first<{ id: number }>();
+  if (!row) throw new HttpError('that listing was not found.', 404);
+  const times = readPickupTimes(body.times);
+  await env.DB.prepare(`UPDATE listing_drafts SET pickup_times_json = ? WHERE id = ?`).bind(JSON.stringify(times), row.id).run();
+  return json({ saved: true, times });
+}
+
+async function saveFarmPickupTimes(env: Env, farm: { id: number }, body: { times?: unknown }): Promise<Response> {
+  const times = readPickupTimes(body.times);
+  await env.DB.prepare(`UPDATE farms SET pickup_times_json = ? WHERE id = ?`).bind(JSON.stringify(times), farm.id).run();
+  return json({ saved: true, times });
+}
+
 async function farmDesk(request: Request, env: Env, method: string, path: string): Promise<Response> {
   const farm = await requireFarm(request, env);
   if (method === 'GET' && path === '/api/farm/orders') return farmOrders(env, farm);
   if (method === 'GET' && path === '/api/farm/pack') return farmPack(env, farm);
   if (method === 'POST' && path === '/api/farm/pack') return setFarmPack(env, farm, await readJson(request));
+  if (method === 'POST' && path === '/api/farm/pickup-times') return saveFarmPickupTimes(env, farm, await readJson(request));
   if (method === 'GET' && path === '/api/farm/me') {
     const products = await farmProducts(env, farm.id);
     return json({ farm: privateFarm(farm), products });
@@ -1123,13 +1145,15 @@ async function resolveCart(env: Env, body: CartBody) {
   const routeLabels = route?.matched ? route.slots.map((slot) => slot.label) : [];
   const farmIds = [...new Set(products.results.map((row) => row.farm_id))];
   const pickupByFarm = new Map<number, ReturnType<typeof parseFulfillment>['options']>();
+  const pickupTimesByFarm = new Map<number, ReturnType<typeof readPickupTimes>>();
   if (farmIds.length) {
     const stored = await env.DB.prepare(
-      `SELECT id, fulfillment_json FROM farms WHERE id IN (${placeholders(farmIds.length)})`,
-    ).bind(...farmIds).all<{ id: number; fulfillment_json: string }>();
+      `SELECT id, fulfillment_json, pickup_times_json FROM farms WHERE id IN (${placeholders(farmIds.length)})`,
+    ).bind(...farmIds).all<{ id: number; fulfillment_json: string; pickup_times_json?: string }>();
     for (const farm of stored.results) {
       const options = parseFulfillment(farm.fulfillment_json || '').options;
       if (options.length) pickupByFarm.set(farm.id, options);
+      pickupTimesByFarm.set(farm.id, readPickupTimes(farm.pickup_times_json || ''));
     }
   }
   const requested = new Map((body.groups || []).map((group) => [Number(group.farmId), group]));
@@ -1226,7 +1250,7 @@ async function resolveCart(env: Env, body: CartBody) {
       priced.totalCents += delta;
     }
   }
-  return { priced, byId, farms, route, pickupByFarm, rankedByFarm, handoffMeta };
+  return { priced, byId, farms, route, pickupByFarm, pickupTimesByFarm, rankedByFarm, handoffMeta };
 }
 
 function anyPickupMethod(handoff: ReturnType<typeof parseHandoff>): boolean {
@@ -1407,6 +1431,7 @@ function privateFarm(row: FarmRow) {
     active: !!row.active,
     bankConnected: Number(flags.stripe_charges_enabled) === 1 && Number(flags.stripe_payouts_enabled) === 1,
     orderCutoffRaw: row.order_cutoff || '',
+    pickupStops: parseFulfillment(row.fulfillment_json || '').options.map(pickupStopView),
   };
 }
 

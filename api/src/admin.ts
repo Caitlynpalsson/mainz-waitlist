@@ -203,7 +203,22 @@ async function dashboard(env: Env): Promise<Response> {
     topByUnits: rankProducts(items.results, 'units'),
     topByRevenue: rankProducts(items.results, 'revenue'),
     repeatBuyers: repeatBuyers(ledger),
+    pickupTimeFlags: await pickupTimeFlags(env),
   });
+}
+
+async function pickupTimeFlags(env: Env): Promise<{ farm: string; spot: string }[]> {
+  const rows = await env.DB.prepare(
+    `SELECT f.name AS farm, ofm.window_label AS spot
+     FROM order_farms ofm
+     JOIN farms f ON f.id = ofm.farm_id
+     JOIN orders o ON o.id = ofm.order_id
+     WHERE ofm.needs_pickup_time = 1
+       AND (o.status = 'placed_test' OR o.payment_status = 'unpaid_test' OR o.payment_status = 'paid_test')
+     ORDER BY ofm.id DESC
+     LIMIT 40`,
+  ).all<{ farm: string; spot: string }>();
+  return rows.results.map((row) => ({ farm: row.farm, spot: row.spot }));
 }
 
 async function listFarms(env: Env): Promise<Response> {

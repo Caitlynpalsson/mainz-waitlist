@@ -1,5 +1,5 @@
 import { lookupRoute, weekdayForFarmStops } from './deliveryStore';
-import { checkoutChoices, digitsZip, orderPickupOptions, parseFulfillment, pickupChoiceLabel, pickupDayLabel, pickupSpotPill, pickupTownLine, shortTown } from './fulfillment';
+import { checkoutChoices, digitsZip, orderPickupOptions, parseFulfillment, pickupChoiceLabel, pickupDayLabel, pickupSpotPill, pickupStopView, pickupTownLine, shortTown } from './fulfillment';
 import { HttpError, json } from './http';
 import { STAFF_LINK_EXPIRED, makeStaffPreviewCode, makeStaffSession, readStaffSession, sha256Hex, staffCodeStatus, staffSessionOpen } from './staffPreview';
 import { priceGroups } from './orderMath';
@@ -483,6 +483,7 @@ async function present(env: Env, row: DraftRow) {
     deliveryDay,
     meetLine: row.meet_line || '',
     pickupPreview: pickupOptions.map((option) => pickupSpotPill(option)).filter(Boolean).slice(0, 6),
+    pickupStops: pickupOptions.map(pickupStopView),
     onboarding: publicOnboarding(row),
     applicationEmail: row.reach_email ? '' : await applicationEmail(env, row.farm_name),
     isSample: !!row.is_sample,

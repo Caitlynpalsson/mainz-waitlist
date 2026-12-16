@@ -54,7 +54,22 @@ const DAY = {
   thursday: 'thu',
   friday: 'fri',
   saturday: 'sat',
+  sun: 'sun',
+  mon: 'mon',
+  tue: 'tue',
+  wed: 'wed',
+  thu: 'thu',
+  fri: 'fri',
+  sat: 'sat',
 } as Record<string, string>;
+
+export function pickupDayShort(raw: string): string {
+  const text = plainTimeCopy(raw);
+  if (!text) return '';
+  if (DAY[text]) return DAY[text];
+  const first = text.split(' ')[0];
+  return DAY[first] || '';
+}
 
 const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -194,14 +209,22 @@ export function pickupHoursText(option: PickupOption): string {
   return '';
 }
 
-/** Town, day and hours, then the cutoff. No hours on file becomes "time confirmed by text". */
-export function pickupSpotNote(option: PickupOption): string {
-  const day = DAY[option.schedule.toLowerCase().trim()] || '';
-  const hours = pickupHoursText(option);
-  const when = hours ? [day, hours].filter(Boolean).join(' ') : MISSING_HOURS;
+export type ConfirmedPickup = { day?: string; time?: string; confirmed?: boolean };
+
+/** Town, day and hours, then the cutoff. A farm-confirmed time wins. Otherwise known windows. Otherwise "time confirmed by text". */
+export function pickupSpotNote(option: PickupOption, saved?: ConfirmedPickup | null): string {
   const cutoffRaw = plainTimeCopy(option.cutoff);
   const cutoff = !cutoffRaw ? '' : cutoffRaw.startsWith('order by') ? cutoffRaw : `order by ${cutoffRaw}`;
-  return [shortTown(option.address), when, cutoff].filter(Boolean).join(' · ');
+  const town = shortTown(option.address);
+  const confirmedTime = saved?.confirmed ? plainTimeCopy(saved.time || '') : '';
+  const when = confirmedTime
+    ? [pickupDayShort(saved?.day || ''), confirmedTime].filter(Boolean).join(' ')
+    : (() => {
+      const hours = pickupHoursText(option);
+      if (!hours) return MISSING_HOURS;
+      return [pickupDayShort(option.schedule), hours].filter(Boolean).join(' ');
+    })();
+  return [town, when, cutoff].filter(Boolean).join(' · ');
 }
 
 /** One line for the selected stop. Same text as the bag note. */
@@ -395,4 +418,74 @@ function optionPoint(option: PickupOption): LatLng | null {
     return { lat: option.lat, lng: option.lng };
   }
   return zipPoint(option.zip || digitsZip(option.address));
+}
+
+export type PickupTimeSave = {
+  key: string;
+  day: string;
+  time: string;
+  confirmed: boolean;
+};
+
+export function pickupStopKey(option: { name: string; schedule: string; zip?: string; address?: string }): string {
+  return [option.name, option.schedule, option.zip || option.address || '']
+    .join('|')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .slice(0, 180);
+}
+
+export function prefillPickupTime(option: PickupOption): { day: string; time: string } {
+  const day = pickupDayShort(option.schedule);
+  const hours = pickupHoursText(option);
+  if (!option.windows.length && hours) return { day: '', time: hours };
+  const time = option.windows.map((window) => plainTimeCopy(window)).filter(Boolean).join(', ');
+  return { day, time };
+}
+
+export function readPickupTimes(raw: unknown): PickupTimeSave[] {
+  let value: unknown = raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    try { value = JSON.parse(raw); } catch { value = []; }
+  }
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    const row = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+    return {
+      key: String(row.key || '').slice(0, 180),
+      day: plainTimeCopy(String(row.day || '')).slice(0, 40),
+      time: plainTimeCopy(String(row.time || '')).slice(0, 80),
+      confirmed: row.confirmed === true,
+    };
+  }).filter((row) => row.key);
+}
+
+export function findPickupTime(saved: PickupTimeSave[], option: PickupOption): PickupTimeSave | null {
+  return saved.find((row) => row.key === pickupStopKey(option)) || null;
+}
+
+/** An order needs the team to ask the farm when that stop has no confirmed clock time. */
+export function orderNeedsPickupTime(options: PickupOption[], windowLabel: string, saved: PickupTimeSave[]): boolean {
+  const label = windowLabel.trim();
+  if (!options.length || !label) return false;
+  const option = options.find((item) => pickupChoiceLabel(item) === label);
+  if (!option) return false;
+  const row = findPickupTime(saved, option);
+  return !(row?.confirmed && plainTimeCopy(row.time));
+}
+
+export function pickupStopView(option: PickupOption) {
+  const prefill = prefillPickupTime(option);
+  return {
+    key: pickupStopKey(option),
+    name: option.name,
+    town: shortTown(option.address),
+    schedule: option.schedule,
+    day: prefill.day,
+    time: prefill.time,
+    cutoff: option.cutoff,
+    windows: option.windows,
+    zip: option.zip,
+    address: option.address,
+  };
 }

@@ -118,6 +118,10 @@ test('the farm pill lists weekdays, or by appointment when there are none', () =
   assert.equal(pill, 'wed 3:30-5:30 pm · west valley');
   assert.equal(pickupSpotNote(farms.options.find((option) => option.name === "Marie's")!), 'riverton · time confirmed by text · order by mon 5 pm');
   assert.equal(pickupSpotNote({ ...farms.options.find((option) => option.name === "Marie's")!, windows: ['4–6 pm'] }), 'riverton · wed 4-6 pm · order by mon 5 pm');
+  const vanguard = farms.options.find((option) => option.name === 'Vanguard' && option.schedule === 'wednesday')!;
+  assert.equal(pickupSpotNote(vanguard, { confirmed: true, day: 'thu', time: '4-6 pm' }), 'west valley · thu 4-6 pm · order by mon 5 pm');
+  assert.equal(pickupSpotNote(vanguard, { confirmed: false, day: 'thu', time: '4-6 pm' }), 'west valley · wed 3:30-5:30 pm · order by mon 5 pm');
+  assert.equal(pickupSpotNote(farms.options.find((option) => option.name === "Marie's")!, { confirmed: true, day: 'wed', time: '' }), 'riverton · time confirmed by text · order by mon 5 pm');
   const meat = parseFulfillment(readFileSync(new URL('../samples/utah-natural-meat-fulfillment.json', import.meta.url), 'utf8'));
   assert.equal(pickupDayLabel(meat.options), 'tue, thu, sat');
   assert.deepEqual(daysInSchedule('Tue/Thu/Fri 5-7pm'), ['tue', 'thu', 'fri']);
