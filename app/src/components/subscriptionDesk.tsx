@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { LabeledField } from './polish';
 import { PrimaryButton, Segment } from './ui';
+import { DemoChip, PillField, useScrollForm } from './pillField';
 import { usePreviewDemo } from '../lib/previewDemo';
 import {
   loadFarmer,
@@ -11,8 +11,8 @@ import {
   type FarmerView,
   type OfferCard,
 } from '../lib/subscriptionClient';
-import type { PickupChoice } from '../../../api/src/subscriptions';
-import { colors } from '../theme';
+import type { PickupChoice, PickupGroup } from '../../../api/src/subscriptions';
+import { color, radius, space, type as typeScale } from '../theme';
 
 const EMPTY = { item: '', description: '', unit: 'dozen', price: '', cadence: 'weekly', spotCap: '20', choice: 0 };
 
@@ -21,11 +21,13 @@ export function SubscriptionDesk({
   farmName,
   farmCity = '',
   choices,
+  standalone = false,
 }: {
   token: string;
   farmName: string;
   farmCity?: string;
   choices: PickupChoice[];
+  standalone?: boolean;
 }) {
   const demo = usePreviewDemo();
   const [view, setView] = useState<FarmerView | null>(null);
@@ -39,6 +41,7 @@ export function SubscriptionDesk({
     { id: 'farm_stand', day: 'sat', label: 'sat · the farm' },
     { id: 'home_delivery', day: 'wed', label: 'wed · delivery' },
   ];
+  useScrollForm(open, 'subscription-offer-form');
 
   async function refresh() {
     if (demo === null) return;
@@ -71,6 +74,7 @@ export function SubscriptionDesk({
   if (!demo && !token) return null;
 
   const choice = spots[Math.min(form.choice, spots.length - 1)];
+  const shownName = (farm.name || '87 farms').toLowerCase();
 
   async function publish() {
     setBusy(true);
@@ -108,85 +112,148 @@ export function SubscriptionDesk({
     }
   }
 
+  function openOffer(prefill?: ReturnType<typeof prefillFromDemand>) {
+    setForm(prefill ? { ...EMPTY, ...prefill, price: '' } : EMPTY);
+    setOpen(true);
+  }
+
   return (
-    <View style={{ width: '100%', marginTop: 28 }}>
-      <Text style={kicker}>subscriptions</Text>
-      {demo ? <Text style={quiet}>preview demo. no charge. sample farmer: {(farm.name || '87 farms').toLowerCase()}.</Text> : null}
-      {(view?.offers || []).map((offer) => (
-        <View key={offer.id} style={card}>
-          <Text style={body}>{offer.line}</Text>
-          <Text style={quiet}>{offer.pickupLabel}{offer.paused ? ' · paused' : ''}</Text>
-          <Pressable accessibilityRole="button" onPress={() => { void pause(offer); }} style={hit}>
-            <Text style={action}>{offer.paused ? 'resume offer' : 'pause offer'}</Text>
-          </Pressable>
+    <View style={{ width: '100%', paddingBottom: space.l }}>
+      {standalone ? (
+        <View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={title}>your farm desk</Text>
+            {demo ? <DemoChip /> : null}
+          </View>
+          <Text style={farmLine}>{shownName}</Text>
+          <Text style={intro}>see your subscribers, what to pack, and what people near you want.</Text>
         </View>
-      ))}
-      {(view?.pickups || []).map((pickup) => (
-        <View key={pickup.cycle} style={{ marginTop: 16 }}>
-          <Text style={day}>{pickup.date}</Text>
-          {pickup.rows.map((row) => (
-            <Text key={row.publicId} style={person}>{row.name} · {row.item} · {row.qty} · {row.status}</Text>
-          ))}
-        </View>
-      ))}
-      <Text style={[kicker, { marginTop: 28 }]}>requests near you</Text>
-      {(view?.demand || []).length === 0 ? <Text style={quiet}>no requests nearby yet.</Text> : null}
-      {(view?.demand || []).map((row) => (
-        <View key={`${row.food}-${row.area}`} style={card}>
-          <Text style={body}>{row.line}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              const prefill = prefillFromDemand(row);
-              setForm({ ...EMPTY, ...prefill, price: '' });
-              setOpen(true);
-            }}
-            style={hit}
-          >
-            <Text style={action}>offer this as a subscription</Text>
-          </Pressable>
-        </View>
-      ))}
+      ) : demo ? <DemoChip /> : null}
+
+      <Text style={section}>your subscriptions</Text>
+      <Text style={helper}>shoppers pay automatically each week. you just pack and hand off.</Text>
+      {(view?.offers || []).map((offer) => {
+        const filled = Math.max(0, offer.spotCap - offer.spotsLeft);
+        const width = offer.spotCap > 0 ? Math.min(100, (filled / offer.spotCap) * 100) : 0;
+        return (
+          <View key={offer.id} style={card}>
+            <Text style={foodName}>{offer.item}</Text>
+            <Text style={helperLeft}>{offer.line}</Text>
+            <Text style={helperLeft}>{offer.pickupLabel}{offer.paused ? ' · paused' : ''}</Text>
+            <View style={barTrack}>
+              <View style={{ width: `${width}%`, height: 8, borderRadius: radius.control, backgroundColor: color.navy }} />
+            </View>
+            <Text style={helperLeft}>{filled} of {offer.spotCap} spots filled</Text>
+            <Pressable accessibilityRole="button" onPress={() => { void pause(offer); }} style={textPill}>
+              <Text style={textPillLabel}>{offer.paused ? 'resume offer' : 'pause offer'}</Text>
+            </Pressable>
+          </View>
+        );
+      })}
       {open ? (
-        <View style={card}>
-          <LabeledField label="item" value={form.item} onChangeText={(item) => setForm({ ...form, item })} placeholder="eggs" />
-          <LabeledField label="description" value={form.description} onChangeText={(description) => setForm({ ...form, description })} placeholder="eggs from the farm" />
-          <LabeledField label="size or unit" value={form.unit} onChangeText={(unit) => setForm({ ...form, unit })} placeholder="dozen" />
-          <LabeledField label="price per delivery" value={form.price} onChangeText={(price) => setForm({ ...form, price })} placeholder="7" keyboardType="decimal-pad" />
-          <View style={{ marginTop: 12 }}>
+        <View nativeID="subscription-offer-form" style={card}>
+          <PillField label="item" value={form.item} onChangeText={(item) => setForm({ ...form, item })} placeholder="eggs" />
+          <PillField label="description" value={form.description} onChangeText={(description) => setForm({ ...form, description })} placeholder="eggs from the farm" />
+          <PillField label="size or unit" value={form.unit} onChangeText={(unit) => setForm({ ...form, unit })} placeholder="dozen" />
+          <PillField label="price per delivery" value={form.price} onChangeText={(price) => setForm({ ...form, price })} placeholder="7" keyboardType="decimal-pad" />
+          <View style={{ marginTop: space.m }}>
             <Segment value={form.cadence} onChange={(cadence) => setForm({ ...form, cadence })} options={[{ value: 'weekly', label: 'weekly' }, { value: 'biweekly', label: 'every 2 weeks' }]} />
           </View>
-          <Text style={[quiet, { textAlign: 'left' }]}>pickup or delivery</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          <Text style={[helperLeft, { marginTop: space.m }]}>pickup or delivery</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: space.s }}>
             {spots.map((spot, index) => (
               <Pressable key={spot.label} accessibilityRole="button" onPress={() => setForm({ ...form, choice: index })} style={[chip, form.choice === index ? chipOn : null]}>
-                <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: form.choice === index ? colors.white : colors.navy }}>{spot.label}</Text>
+                <Text style={{ fontFamily: 'Inter', fontSize: 14, lineHeight: 20, fontWeight: '600', color: form.choice === index ? color.white : color.navy }}>{spot.label}</Text>
               </Pressable>
             ))}
           </View>
-          <LabeledField label="spot cap" value={form.spotCap} onChangeText={(spotCap) => setForm({ ...form, spotCap })} placeholder="20" keyboardType="number-pad" />
-          <View style={{ marginTop: 16 }}>
+          <PillField label="spot cap" value={form.spotCap} onChangeText={(spotCap) => setForm({ ...form, spotCap })} placeholder="20" keyboardType="number-pad" />
+          <View style={{ marginTop: space.m }}>
             <PrimaryButton label={busy ? 'saving…' : 'save subscription'} disabled={busy} onPress={() => { void publish(); }} />
           </View>
         </View>
       ) : (
-        <View style={{ marginTop: 16 }}>
-          <PrimaryButton label="add a subscription" onPress={() => setOpen(true)} />
+        <View style={{ marginTop: space.m }}>
+          <PrimaryButton label="add a subscription" onPress={() => openOffer()} />
         </View>
       )}
-      {(view?.notices || []).map((line) => <Text key={line} style={quiet}>{line}</Text>)}
-      {note ? <Text style={quiet}>{note}</Text> : null}
+
+      {(view?.pickups || []).map((pickup) => <PackDay key={pickup.cycle} pickup={pickup} />)}
+
+      <Text style={section}>what people near you want</Text>
+      <Text style={helper}>shoppers asked for these. offer one and they'll hear from us first.</Text>
+      {(view?.demand || []).length === 0 ? <Text style={helper}>no requests nearby yet.</Text> : null}
+      {(view?.demand || []).map((row) => (
+        <View key={`${row.food}-${row.area}`} style={card}>
+          <Text style={foodName}>{row.food}</Text>
+          <Text style={helperLeft}>{demandBlurb(row)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openOffer(prefillFromDemand(row))}
+            style={offerPill}
+          >
+            <Text style={offerPillLabel}>offer this</Text>
+          </Pressable>
+        </View>
+      ))}
+      {note ? <Text style={helper}>{note}</Text> : null}
     </View>
   );
 }
 
-const kicker = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, letterSpacing: 0.4, color: colors.navy, textAlign: 'center' as const };
-const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 8 };
-const body = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.navy };
-const day = { fontFamily: 'Inter' as const, fontSize: 14, fontWeight: '600' as const, color: colors.navy, marginTop: 8 };
-const person = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 4 };
-const action = { fontFamily: 'Inter' as const, fontSize: 14, fontWeight: '600' as const, color: colors.navy };
-const hit = { minHeight: 44, justifyContent: 'center' as const, marginTop: 4 };
-const card = { backgroundColor: colors.cream, borderRadius: 22, padding: 16, marginTop: 12 };
-const chip = { minHeight: 44, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.hair, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const };
-const chipOn = { backgroundColor: colors.navy, borderColor: colors.navy };
+function PackDay({ pickup }: { pickup: PickupGroup }) {
+  const packing = pickup.rows.filter((row) => row.status !== 'skip next' && row.status !== 'paused' && row.status !== 'canceled');
+  const totals = packTotals(packing);
+  return (
+    <View style={{ marginTop: space.xl }}>
+      <Text style={section}>to pack for {pickup.date}</Text>
+      <Text style={helper}>everyone subscribed for this pickup.</Text>
+      {totals.length ? <Text style={total}>{totals.join(', ')}</Text> : <Text style={helper}>nothing to pack this pickup.</Text>}
+      {packing.map((row) => (
+        <View key={row.publicId} style={packRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={packName}>{row.name}</Text>
+            <Text style={helperLeft}>{row.qty} {row.unit} {row.item}</Text>
+          </View>
+          {row.status !== 'active' ? <Text style={helperLeft}>{row.status}</Text> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function packTotals(rows: PickupGroup['rows']): string[] {
+  const map = new Map<string, { qty: number; unit: string; item: string }>();
+  for (const row of rows) {
+    const key = `${row.unit}|${row.item}`;
+    const current = map.get(key) || { qty: 0, unit: row.unit, item: row.item };
+    current.qty += row.qty;
+    map.set(key, current);
+  }
+  return [...map.values()].map((row) => `${row.qty} ${row.unit} ${row.item}`);
+}
+
+function demandBlurb(row: { people: number; area: string; wouldSubscribe: number }): string {
+  const people = row.people === 1 ? '1 person' : `${row.people} people`;
+  const subscribe = row.wouldSubscribe === 1 ? '1 would subscribe' : `${row.wouldSubscribe} would subscribe`;
+  return `${people} near ${row.area}, ${subscribe}`;
+}
+
+const title = { fontFamily: 'Inter' as const, ...typeScale.title, color: color.navy };
+const farmLine = { fontFamily: 'Inter' as const, ...typeScale.heading, color: color.navy, marginTop: space.s };
+const intro = { fontFamily: 'Inter' as const, ...typeScale.body, color: color.slate, marginTop: space.s };
+const section = { fontFamily: 'Inter' as const, ...typeScale.heading, color: color.navy, marginTop: space.xl };
+const helper = { fontFamily: 'Inter' as const, ...typeScale.small, color: color.slate, marginTop: space.s };
+const helperLeft = { fontFamily: 'Inter' as const, ...typeScale.small, color: color.slate, marginTop: 6 };
+const foodName = { fontFamily: 'Inter' as const, fontSize: 22, lineHeight: 28, fontWeight: '600' as const, color: color.navy };
+const total = { fontFamily: 'Inter' as const, ...typeScale.body, fontWeight: '600' as const, color: color.navy, marginTop: space.m };
+const card = { backgroundColor: color.cream, borderRadius: radius.surface, padding: space.m, marginTop: space.m };
+const barTrack = { height: 8, borderRadius: radius.control, backgroundColor: color.white, marginTop: space.m, overflow: 'hidden' as const };
+const packRow = { flexDirection: 'row' as const, alignItems: 'center' as const, paddingVertical: 12, borderTopWidth: 1, borderTopColor: color.line, marginTop: space.s };
+const packName = { fontFamily: 'Inter' as const, ...typeScale.body, fontWeight: '600' as const, color: color.navy };
+const textPill = { alignSelf: 'flex-start' as const, minHeight: 48, marginTop: space.m, paddingHorizontal: 16, borderRadius: radius.control, borderWidth: 1, borderColor: color.navy, justifyContent: 'center' as const };
+const textPillLabel = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: color.navy };
+const offerPill = { alignSelf: 'flex-start' as const, minHeight: 48, marginTop: space.m, paddingHorizontal: 16, borderRadius: radius.control, backgroundColor: color.navy, justifyContent: 'center' as const };
+const offerPillLabel = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: color.white };
+const chip = { minHeight: 48, paddingHorizontal: 16, borderRadius: radius.control, borderWidth: 1, borderColor: color.line, backgroundColor: color.white, alignItems: 'center' as const, justifyContent: 'center' as const };
+const chipOn = { backgroundColor: color.navy, borderColor: color.navy };

@@ -199,7 +199,7 @@ export function spotsLeft(cap: number, subs: ShareSub[], waitlist: ShareWait[], 
   return Math.max(0, cap - held - offered);
 }
 
-export type SubscribeGate = 'paused' | 'already' | 'offered' | 'full' | 'open';
+export type SubscribeGate = 'paused' | 'already' | 'offered' | 'waiting' | 'full' | 'open';
 
 export function subscribeGate(offer: ShareOffer, subs: ShareSub[], waitlist: ShareWait[], email: string, now: Date): SubscribeGate {
   if (offer.paused) return 'paused';
@@ -208,6 +208,8 @@ export function subscribeGate(offer: ShareOffer, subs: ShareSub[], waitlist: Sha
   if (who && mine) return 'already';
   const offered = waitlist.find((row) => row.offerId === offer.id && row.status === 'offered' && row.email === who);
   if (offered) return 'offered';
+  const waiting = waitlist.find((row) => row.offerId === offer.id && row.status === 'waiting' && row.email === who);
+  if (who && waiting) return 'waiting';
   if (spotsLeft(offer.spotCap, subs, waitlist, offer.id, now) < 1) return 'full';
   return 'open';
 }
@@ -285,7 +287,7 @@ export function showOnPickup(sub: ShareSub, offer: ShareOffer, now: Date): boole
 export type PickupGroup = {
   date: string;
   cycle: string;
-  rows: { name: string; item: string; qty: number; status: string; publicId: string }[];
+  rows: { name: string; item: string; unit: string; qty: number; status: string; publicId: string }[];
 };
 
 export function subscriberGroups(offers: ShareOffer[], subs: ShareSub[], now: Date): PickupGroup[] {
@@ -298,6 +300,7 @@ export function subscriberGroups(offers: ShareOffer[], subs: ShareSub[], now: Da
     group.rows.push({
       name: (sub.name || 'shopper').trim().toLowerCase() || 'shopper',
       item: offer.item.toLowerCase(),
+      unit: offer.unit.toLowerCase(),
       qty: sub.qty,
       status: subscriberStatus(sub, offer, now),
       publicId: sub.publicId,

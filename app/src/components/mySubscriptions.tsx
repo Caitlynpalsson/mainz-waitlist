@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Hair } from './ui';
+import { DemoChip, PillField } from './pillField';
 import { usePreviewDemo } from '../lib/previewDemo';
 import { changeSub, demoNotices, loadMine, openPortal, saveShopperEmail, shopperEmail, type MineCard } from '../lib/subscriptionClient';
-import { colors } from '../theme';
+import { color, radius, space } from '../theme';
 
 export function MySubscriptions() {
   const demo = usePreviewDemo();
@@ -15,7 +16,7 @@ export function MySubscriptions() {
   async function refresh(who: string, isDemo: boolean) {
     const next = await loadMine(isDemo, who);
     setRows(next);
-    if (isDemo) setNotices(demoNotices());
+    if (isDemo) setNotices(demoNotices().filter((line) => !line.includes('you are next')));
   }
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export function MySubscriptions() {
     if (!saved) return undefined;
     let cancel = false;
     loadMine(demo, saved).then((next) => { if (!cancel) setRows(next); }).catch(() => undefined);
-    if (demo) setNotices(demoNotices());
+    if (demo) setNotices(demoNotices().filter((line) => !line.includes('you are next')));
     return () => { cancel = true; };
   }, [demo]);
 
@@ -35,8 +36,8 @@ export function MySubscriptions() {
   async function run(action: 'skip' | 'pause' | 'resume' | 'cancel', row: MineCard) {
     setNote('');
     try {
-      await changeSub(!!demo, action, row.publicId, email);
-      setNote(action === 'cancel' ? 'canceled.' : action === 'skip' ? 'next delivery skipped.' : action === 'pause' ? 'paused.' : 'back on.');
+      const message = await changeSub(!!demo, action, row.publicId, email);
+      setNote(message);
       await refresh(email, !!demo);
     } catch (error) {
       setNote(error instanceof Error ? error.message : 'try again.');
@@ -44,22 +45,21 @@ export function MySubscriptions() {
   }
 
   return (
-    <View style={{ width: '100%', marginBottom: 28 }}>
-      <Text style={title}>my subscriptions</Text>
-      {demo ? <Text style={quiet}>preview demo. no charge.</Text> : null}
-      <TextInput
+    <View style={{ width: '100%', marginBottom: space.l }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={title}>my subscriptions</Text>
+        {demo ? <DemoChip /> : null}
+      </View>
+      <PillField
+        label="email"
         value={email}
         onChangeText={setEmail}
         onBlur={() => {
           saveShopperEmail(email);
           void refresh(email.trim().toLowerCase(), !!demo);
         }}
-        placeholder="email"
-        placeholderTextColor={colors.gray}
-        accessibilityLabel="email for your subscriptions"
         autoCapitalize="none"
         keyboardType="email-address"
-        style={field}
       />
       {rows.length === 0 ? <Text style={quiet}>no subscriptions on this email yet.</Text> : null}
       {rows.map((row) => (
@@ -67,7 +67,7 @@ export function MySubscriptions() {
           <Text style={name}>{row.farmName.toLowerCase()}</Text>
           <Text style={body}>{row.line}</Text>
           <Text style={quiet}>{row.detail} · qty {row.qty}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: space.s }}>
             <Mini label="skip next" onPress={() => { void run('skip', row); }} />
             <Mini label={row.status === 'paused' || row.detail === 'paused' ? 'resume' : 'pause'} onPress={() => { void run(row.status === 'paused' || row.detail === 'paused' ? 'resume' : 'pause', row); }} />
             <Mini label="cancel" onPress={() => { void run('cancel', row); }} />
@@ -76,8 +76,8 @@ export function MySubscriptions() {
         </View>
       ))}
       {notices.map((line) => <Text key={line} style={quiet}>{line}</Text>)}
-      {note ? <Text style={quiet}>{note}</Text> : null}
-      <View style={{ marginTop: 16 }}><Hair /></View>
+      {note ? <Text style={noteStyle}>{note}</Text> : null}
+      <View style={{ marginTop: space.m }}><Hair /></View>
     </View>
   );
 }
@@ -85,15 +85,15 @@ export function MySubscriptions() {
 function Mini({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={mini}>
-      <Text style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: '600', color: colors.navy }}>{label}</Text>
+      <Text style={{ fontFamily: 'Inter', fontSize: 14, lineHeight: 20, fontWeight: '600', color: color.navy }}>{label}</Text>
     </Pressable>
   );
 }
 
-const title = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const };
-const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, textAlign: 'center' as const, marginTop: 8 };
-const body = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.navy, marginTop: 6 };
-const name = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, color: colors.navy };
-const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 8 };
-const card = { backgroundColor: colors.cream, borderRadius: 22, padding: 16, marginTop: 14 };
-const mini = { minHeight: 44, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.hair, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const };
+const title = { fontFamily: 'Inter' as const, fontSize: 20, lineHeight: 28, fontWeight: '600' as const, color: color.navy };
+const quiet = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: color.slate, marginTop: space.s };
+const noteStyle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: color.navy, textAlign: 'center' as const, marginTop: space.m };
+const body = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: color.navy, marginTop: 6 };
+const name = { fontFamily: 'Inter' as const, fontSize: 12, lineHeight: 16, fontWeight: '600' as const, color: color.navy };
+const card = { backgroundColor: color.cream, borderRadius: radius.surface, padding: space.m, marginTop: space.m };
+const mini = { minHeight: 48, paddingHorizontal: 16, borderRadius: radius.control, borderWidth: 1, borderColor: color.line, backgroundColor: color.white, alignItems: 'center' as const, justifyContent: 'center' as const };

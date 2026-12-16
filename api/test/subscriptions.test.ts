@@ -56,6 +56,8 @@ test('87 farms egg card matches the sample line and east bench is full', () => {
   assert.equal(spotsLeft(bench.spotCap, subs, [], bench.id, NOW), 0);
   assert.equal(subscribeGate(bench, subs, [], 'new@example.com', NOW), 'full');
   assert.equal(subscribeGate(eggs, subs, [], 'new@example.com', NOW), 'open');
+  const waiting = [{ id: 1, offerId: bench.id, email: 'caty@example.com', name: 'caty', status: 'waiting' as const, createdAt: '2026-12-02T00:00:00Z' }];
+  assert.equal(subscribeGate(bench, subs, waiting, 'caty@example.com', NOW), 'waiting');
 });
 
 test('subscribers are reserved before bag stock, and a skip is not', () => {

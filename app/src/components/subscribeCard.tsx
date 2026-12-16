@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { PrimaryButton, Qty } from './ui';
+import { DemoChip, PillField, useScrollForm } from './pillField';
 import { usePreviewDemo } from '../lib/previewDemo';
 import { joinWaitlist, loadOffers, saveShopperEmail, shopperEmail, subscribeTo, type OfferCard } from '../lib/subscriptionClient';
-import { colors } from '../theme';
+import { color, colors, radius, space } from '../theme';
 
 export function SubscribeOffers({ farmSlug = '', farmName = '' }: { farmSlug?: string; farmName?: string }) {
   const demo = usePreviewDemo();
@@ -27,10 +28,10 @@ export function SubscribeOffers({ farmSlug = '', farmName = '' }: { farmSlug?: s
 
   if (demo === null || !offers.length) return null;
   return (
-    <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center', marginTop: 8 }}>
+    <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center', marginTop: space.s }}>
       {offers.map((offer) => (
         <OfferCardView
-          key={offer.id}
+          key={`${offer.id}-${offer.gate}`}
           offer={offer}
           demo={!!demo}
           onDone={(message) => {
@@ -50,8 +51,12 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
   const [qty, setQty] = useState(1);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const full = offer.gate === 'full' || (offer.spotsLeft < 1 && offer.gate !== 'offered' && offer.gate !== 'already');
-  const label = offer.paused ? 'paused' : offer.gate === 'already' ? 'you have this' : full ? 'join the waitlist' : 'subscribe';
+  const formId = `subscribe-form-${offer.id}`;
+  useScrollForm(open, formId);
+  const full = offer.gate === 'full' || (offer.spotsLeft < 1 && offer.gate !== 'offered' && offer.gate !== 'already' && offer.gate !== 'waiting');
+  const waiting = offer.gate === 'waiting';
+  const quietState = offer.paused || offer.gate === 'already' || waiting;
+  const label = offer.paused ? 'paused' : offer.gate === 'already' ? 'you have this' : waiting ? "you're on the waitlist" : full ? 'join the waitlist' : 'subscribe';
 
   async function submit() {
     setBusy(true);
@@ -59,7 +64,7 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
       saveShopperEmail(email);
       if (full) {
         await joinWaitlist(demo, { offerId: offer.id, email, name });
-        onDone(demo ? "you're on the waitlist. preview demo, no charge." : "you're on the waitlist.");
+        onDone('');
       } else {
         const result = await subscribeTo(demo, { offerId: offer.id, email, name, qty });
         if (result.url && typeof window !== 'undefined') {
@@ -78,28 +83,30 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
 
   return (
     <View style={card}>
-      <Text style={kicker}>{offer.farmName.toLowerCase()}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={kicker}>{offer.farmName.toLowerCase()}</Text>
+        {demo ? <DemoChip /> : null}
+      </View>
       <Text style={line}>{offer.line}</Text>
       {offer.description ? <Text style={quiet}>{offer.description}</Text> : null}
       <Text style={quiet}>{offer.pickupLabel}. subscribers are first in line each week.</Text>
-      {demo ? <Text style={demoNote}>preview demo</Text> : null}
-      {offer.paused || offer.gate === 'already' ? <Text style={quiet}>{label}.</Text> : (
+      {quietState ? <Text style={stateLine}>{label}.</Text> : (
         <>
           {open ? (
-            <View style={{ marginTop: 12 }}>
-              <TextInput value={name} onChangeText={setName} placeholder="your name" placeholderTextColor={colors.gray} accessibilityLabel="your name" autoComplete="name" style={field} />
-              <TextInput value={email} onChangeText={setEmail} placeholder="email" placeholderTextColor={colors.gray} accessibilityLabel="email" autoCapitalize="none" keyboardType="email-address" autoComplete="email" style={field} />
+            <View nativeID={formId} style={{ marginTop: space.s }}>
+              <PillField label="your name" value={name} onChangeText={setName} autoComplete="name" />
+              <PillField label="email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
               {full ? null : (
-                <View style={{ alignItems: 'center', marginTop: 12 }}>
+                <View style={{ alignItems: 'center', marginTop: space.m }}>
                   <Qty value={qty} onChange={(next) => setQty(Math.max(1, Math.min(12, next)))} />
                 </View>
               )}
-              <View style={{ marginTop: 14 }}>
+              <View style={{ marginTop: space.m }}>
                 <PrimaryButton label={busy ? 'saving…' : label} disabled={busy} onPress={() => { void submit(); }} />
               </View>
             </View>
           ) : (
-            <View style={{ marginTop: 14 }}>
+            <View style={{ marginTop: space.m }}>
               <PrimaryButton label={label} onPress={() => setOpen(true)} />
             </View>
           )}
@@ -109,10 +116,9 @@ function OfferCardView({ offer, demo, onDone }: { offer: OfferCard; demo: boolea
   );
 }
 
-const card = { backgroundColor: colors.cream, borderRadius: 22, padding: 18, marginTop: 16, width: '100%' as const };
-const kicker = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, letterSpacing: 0.4, color: colors.navy };
-const line = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy, marginTop: 8 };
-const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.ink, marginTop: 6 };
-const demoNote = { fontFamily: 'Inter' as const, fontSize: 11, color: colors.gray, marginTop: 8 };
-const noteStyle = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.navy, textAlign: 'center' as const, marginTop: 12 };
-const field = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 8 };
+const card = { backgroundColor: color.cream, borderRadius: radius.surface, padding: space.m, marginTop: space.m, width: '100%' as const };
+const kicker = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, color: color.navy };
+const line = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: color.navy, marginTop: space.s };
+const quiet = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.ink, marginTop: 6 };
+const stateLine = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: color.navy, marginTop: space.m };
+const noteStyle = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: color.navy, textAlign: 'center' as const, marginTop: space.s };

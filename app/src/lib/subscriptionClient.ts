@@ -230,13 +230,16 @@ export async function loadMine(demo: boolean, email: string): Promise<MineCard[]
   });
 }
 
-export async function changeSub(demo: boolean, action: 'skip' | 'pause' | 'resume' | 'cancel', publicId: string, email: string): Promise<void> {
+export async function changeSub(demo: boolean, action: 'skip' | 'pause' | 'resume' | 'cancel', publicId: string, email: string): Promise<string> {
   if (!demo) {
     await api(`/api/subscriptions/${encodeURIComponent(publicId)}/${action}`, {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
-    return;
+    if (action === 'skip') return 'next delivery skipped.';
+    if (action === 'pause') return 'paused.';
+    if (action === 'cancel') return 'canceled.';
+    return 'back on.';
   }
   const db = loadDb();
   const sub = db.subs.find((row) => row.publicId === publicId && row.email === email.trim().toLowerCase());
@@ -254,9 +257,13 @@ export async function changeSub(demo: boolean, action: 'skip' | 'pause' | 'resum
     const result = cancelSub(db.subs, db.waitlist, offer, sub.publicId);
     db.subs = result.subs;
     db.waitlist = result.waitlist;
-    if (result.mail) db.notices.push(result.mail.text);
+    saveDb(db);
+    return result.mail ? 'spot released to the waitlist.' : 'canceled.';
   }
   saveDb(db);
+  if (action === 'skip') return 'next delivery skipped.';
+  if (action === 'pause') return 'paused.';
+  return 'back on.';
 }
 
 export async function openPortal(demo: boolean, publicId: string, email: string): Promise<string> {

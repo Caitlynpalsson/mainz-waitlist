@@ -14,9 +14,11 @@ import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components
 import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handoff';
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
-import { colors, useLayout } from '../src/theme';
+import { colors, space, useLayout } from '../src/theme';
 import { SubscriptionDesk } from '../src/components/subscriptionDesk';
 import { pickupChoices } from '../../api/src/subscriptions';
+import { usePreviewDemo } from '../src/lib/previewDemo';
+import { previewDemoHost } from '../../api/src/previewHost';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
 type PackDay = { label: string; bags: number; packed: number; orders: PackOrder[] };
@@ -81,6 +83,8 @@ export default function Dashboard() {
   const [cutoff, setCutoff] = useState('');
   const [standTab, setStandTab] = useState<'orders' | 'payouts' | 'setup'>('orders');
   const [savingWays, setSavingWays] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const demo = usePreviewDemo();
+  const previewHost = typeof window !== 'undefined' && previewDemoHost(window.location.hostname);
 
   useEffect(() => {
     const fromLink = typeof params.token === 'string' ? params.token : '';
@@ -276,6 +280,22 @@ export default function Dashboard() {
   const how = me
     ? (me.farm.offersPickup && me.farm.offersDelivery ? 'pickup and delivery' : me.farm.offersPickup ? 'pickup' : me.farm.offersDelivery ? 'delivery' : 'pickup or delivery')
     : '';
+
+  if (demo === true || (demo === null && previewHost)) {
+    return (
+      <Shell top="bar" title="your farm desk">
+        <View style={{ paddingHorizontal: space.l, paddingTop: desktop ? space.xl : space.l, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+          <SubscriptionDesk
+            standalone
+            token={token}
+            farmName={me?.farm.name || ''}
+            farmCity={me?.farm.city || ''}
+            choices={me ? pickupChoices({ handoffs: handoff, windows: me.farm.windows, pickupSummary: me.farm.pickupSummary, deliverySummary: me.farm.deliverySummary }) : []}
+          />
+        </View>
+      </Shell>
+    );
+  }
 
   return (
     <Shell top="bar" title="your stand">
