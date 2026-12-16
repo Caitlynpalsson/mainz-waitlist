@@ -193,7 +193,7 @@ const backBtn = { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '
 const backText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
 const titleStyle = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 28, textTransform: 'lowercase' as const };
 const subStyle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, textAlign: 'center' as const, marginTop: 8, textTransform: 'lowercase' as const };
-const doneBtn = { marginTop: 28, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const doneBtn = { marginTop: 28, minHeight: 48, borderRadius: 999, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const pinBar = {
   position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute',
   left: 0,

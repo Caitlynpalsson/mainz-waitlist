@@ -32,7 +32,7 @@ export function InstallPrompt() {
 
   const iphone = Platform.OS === 'web' && typeof window !== 'undefined' && /iphone|ipad/i.test(window.navigator.userAgent);
   const visible = Platform.OS === 'web' && !hidden && !covered && !onListing && (!!event || iphone);
-  const tabBar = 8 + 56 + Math.max(insets.bottom, 12);
+  const tabBar = 64 + Math.max(insets.bottom, 12);
   useEffect(() => {
     setInstallBar(visible);
     return () => setInstallBar(false);
@@ -60,7 +60,7 @@ export function InstallPrompt() {
   );
 }
 
-const bar = { position: 'fixed' as 'absolute', left: 12, right: 12, zIndex: 20, backgroundColor: colors.cream, borderRadius: 18, padding: 14, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const, borderWidth: 1, borderColor: 'rgba(20,33,61,0.08)' };
+const bar = { position: 'fixed' as 'absolute', left: 24, right: 24, zIndex: 20, backgroundColor: colors.cream, borderRadius: 16, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, flexWrap: 'wrap' as const };
 const copy = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, flexGrow: 1 };
 const hint = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
 const button = { backgroundColor: colors.navy, borderRadius: 999, minHeight: 44, minWidth: 44, paddingHorizontal: 14, justifyContent: 'center' as const, alignItems: 'center' as const };

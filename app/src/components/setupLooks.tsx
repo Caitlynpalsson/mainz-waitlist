@@ -176,61 +176,67 @@ export function OfficialLook(props: LookHandlers) {
   );
 }
 
+const STEP_LABELS = ['your profile', 'products and prices', 'photos', 'connect your bank', 'our team gives it a look'];
+
 export function PageLook(props: LookHandlers) {
   const insets = useSafeAreaInsets();
   const { desktop } = useLayout();
   const { view } = props;
-  const following = nextStep(view);
-  const done = view.steps.filter((step) => step.done);
   const current = view.complete ? null : view.current;
-  const progress = view.total ? ((view.complete ? view.total : Math.min(view.total, view.doneCount + 1)) / view.total) * 100 : 0;
+  const progress = view.total ? (view.doneCount / view.total) * 100 : 0;
   return (
-    <View style={[{ width: '100%', alignSelf: 'stretch', backgroundColor: colors.cream }, tilesBottom(insets.bottom)]}>
+    <View style={[{ width: '100%', maxWidth: desktop ? 480 : undefined, alignSelf: 'center', backgroundColor: colors.white, paddingHorizontal: 24 }, tilesBottom(insets.bottom)]}>
       <View style={pageBar}>
-        {desktop ? <View style={{ width: 44 }} /> : <Logo size={16} onPress={false} />}
         <CloseSetup onPress={props.onClose} />
+        <Text style={pageCount}>{setupStepLabel(view.doneCount, view.total, view.complete)}</Text>
+        <View style={{ width: 44 }} />
       </View>
-      <Text style={pageName}>{props.farmName.trim() || 'Your farm'}</Text>
-      <Text style={pageSubtitle}>{SETUP_PAGE_SUBTITLE}</Text>
-      <Text style={pageCount}>{setupStepLabel(view.doneCount, view.total, view.complete)}</Text>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: view.total, now: view.doneCount }} style={pageTrack}>
+        <View style={{ width: `${progress}%`, height: 4, backgroundColor: colors.navy, borderRadius: 999 }} />
+      </View>
+      <Text style={pageFarm}>{props.farmName.trim() || 'your farm'}</Text>
+      <Text style={pageName}>set up your farm page</Text>
+      <Text style={pageLead}>five quick steps. you can stop and come back anytime.</Text>
       {props.notice ? <Text style={savedNote}>{props.notice}</Text> : null}
-      <View
-        accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: view.total, now: view.doneCount }}
-        style={pageTrack}
-      >
-        <View style={{ width: `${progress}%`, height: 3, backgroundColor: colors.navy }} />
-      </View>
-      <View style={{ marginTop: 24, gap: 8 }}>
-        {done.map((step) => (
-            <Pressable
-            key={step.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${step.title}, done`}
-            {...keyboardFocus}
-            onPress={() => props.onOpenStep(step.id)}
-            style={tileCompact}
-          >
-            <Text style={checkMark}>✓</Text>
-            <Text style={compactTitle}>{step.title}</Text>
+      {current ? (
+        <View accessibilityLabel={`${current.title}, current`} style={stepCard}>
+          <Text style={tileTitle}>{current.title}</Text>
+          <Text style={pageTip}>{current.tip}</Text>
+          <SetupButton label={current.action} onPress={props.onAction} style={{ marginTop: 24 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel="skip for now" onPress={props.onNext} style={skipHit}>
+            <Text style={skipText}>skip for now</Text>
           </Pressable>
-        ))}
-        {current ? (
-          <View accessibilityLabel={`${current.title}, current`} style={[tile, tileNow]}>
-            <Text style={tileTitle}>{current.title}</Text>
-            <Text style={pageTip}>{current.tip}</Text>
-            <SetupButton label={current.action} onPress={props.onAction} style={{ marginTop: 16 }} />
-            <SetupButton label={following ? 'Next' : 'All set'} onPress={props.onNext} tone="secondary" />
-          </View>
-        ) : (
-          <View accessibilityLabel="You are set" style={[tile, tileNow]}>
-            <Text style={tileTitle}>You are set</Text>
-            <Text style={pageTip}>{SETUP_DONE_LINE}</Text>
-            <SetupButton label="All set" onPress={props.onClose} style={{ marginTop: 16 }} />
-          </View>
-        )}
+        </View>
+      ) : (
+        <View accessibilityLabel="you are set" style={stepCard}>
+          <Text style={tileTitle}>you are set</Text>
+          <Text style={pageTip}>{SETUP_DONE_LINE}</Text>
+          <SetupButton label="all set" onPress={props.onClose} style={{ marginTop: 24 }} />
+        </View>
+      )}
+      <Text style={listHeading}>all five steps</Text>
+      <View style={{ marginTop: 8 }}>
+        {view.steps.map((step, index) => {
+          const on = !view.complete && step.id === view.current.id;
+          return (
+            <Pressable
+              key={step.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${STEP_LABELS[index] || step.title}${step.done ? ', done' : on ? ', current' : ''}`}
+              onPress={() => props.onOpenStep(step.id)}
+              style={stepRow}
+            >
+              <View style={[stepRing, step.done ? stepRingDone : on ? stepRingNow : null]}>
+                {step.done ? <Text style={stepCheck}>✓</Text> : null}
+              </View>
+              <Text style={[stepRowText, on || step.done ? { fontWeight: '600', color: colors.navy } : null]}>{STEP_LABELS[index] || step.title}</Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <GuideExtras {...props} tone="page" />
+      <Pressable accessibilityRole="link" accessibilityLabel={SETUP_HELP_LABEL} onPress={() => Linking.openURL(GUIDE_SMS).catch(() => undefined)} style={skipHit}>
+        <Text style={helpLine}>{SETUP_HELP_LABEL}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -269,7 +275,7 @@ function CloseSetup({ onPress }: { onPress: () => void }) {
       hitSlop={8}
       style={hit}
     >
-      <Text style={[quiet, { color: setupCaption }]}>Close</Text>
+      <Text style={{ fontFamily: 'Inter', fontSize: 20, lineHeight: 24, color: colors.navy }}>x</Text>
     </Pressable>
   );
 }
@@ -319,15 +325,27 @@ const letterAnswer = { fontFamily: serif, fontSize: 16, lineHeight: 24, color: '
 const link = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textDecorationLine: 'underline' as const };
 const pageLink = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy };
 const letterLink = { fontFamily: serif, fontSize: 16, color: '#5C4030', textDecorationLine: 'underline' as const };
-const pageBar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
+const pageBar = { minHeight: 56, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
 const lower = { textTransform: 'lowercase' as const };
-const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 16, textAlign: 'center' as const, ...lower };
-const pageSubtitle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, textAlign: 'center' as const, ...lower };
-const pageCount = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: setupCaption, marginTop: 8, textAlign: 'center' as const, ...lower };
-const savedNote = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy, marginTop: 8, textAlign: 'center' as const };
-const pageTrack = { height: 3, borderRadius: 99, backgroundColor: '#E6E8EC', marginTop: 8, overflow: 'hidden' as const };
-const pageBtn = { marginTop: 20, minHeight: 48, borderRadius: 8, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
-const pageNext = { marginTop: 10, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const pageFarm = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.gray, marginTop: 24, ...lower };
+const pageName = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, marginTop: 8, letterSpacing: -0.28 };
+const pageLead = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: colors.gray, marginTop: 8 };
+const pageCount = { fontFamily: 'Inter' as const, fontSize: 12, lineHeight: 16, color: colors.gray, textAlign: 'center' as const, ...lower };
+const savedNote = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, marginTop: 8 };
+const pageTrack = { height: 4, borderRadius: 999, backgroundColor: colors.hair, marginTop: 8, overflow: 'hidden' as const };
+const stepCard = { backgroundColor: colors.cream, borderRadius: 16, padding: 24, marginTop: 24 };
+const skipHit = { minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const, marginTop: 8 };
+const skipText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy };
+const listHeading = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy, marginTop: 32 };
+const stepRow = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 16 };
+const stepRing = { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: '#8A909E', alignItems: 'center' as const, justifyContent: 'center' as const };
+const stepRingNow = { borderWidth: 2, borderColor: colors.navy };
+const stepRingDone = { backgroundColor: colors.navy, borderColor: colors.navy };
+const stepCheck = { color: colors.white, fontSize: 12, fontWeight: '600' as const, marginTop: -1 };
+const stepRowText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '400' as const, color: colors.gray };
+const helpLine = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, marginTop: 16 };
+const pageBtn = { marginTop: 20, minHeight: 48, borderRadius: 999, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const pageNext = { marginTop: 10, minHeight: 48, borderRadius: 999, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const tile = { borderRadius: 12, padding: 16, borderWidth: 1 };
 const tileNow = { backgroundColor: colors.white, borderColor: '#E5E7EB' };
 const tileCompact = { minHeight: 44, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 0, backgroundColor: '#F3F4F6', flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 };

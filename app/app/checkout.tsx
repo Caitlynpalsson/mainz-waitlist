@@ -45,20 +45,20 @@ const appearance = {
   theme: 'flat' as const,
   variables: {
     colorPrimary: '#14213D',
-    colorBackground: '#FFFDF8',
+    colorBackground: '#FFFFFF',
     colorText: '#14213D',
-    colorDanger: '#9B1C1C',
-    colorTextSecondary: '#4A5568',
-    colorTextPlaceholder: '#6B7280',
+    colorDanger: '#FF1E1E',
+    colorTextSecondary: '#5C6570',
+    colorTextPlaceholder: '#5C6570',
     fontFamily: 'Inter, sans-serif',
-    borderRadius: '12px',
+    borderRadius: '16px',
     spacingUnit: '4px',
     fontSizeBase: '16px',
   },
   rules: {
-    '.Label': { fontWeight: '600', fontSize: '13px' },
-    '.Input': { border: '1px solid #E3DBC8', padding: '14px 12px', boxShadow: 'none' },
-    '.Input:focus': { border: '1px solid #14213D', boxShadow: '0 0 0 1px #14213D' },
+    '.Label': { fontWeight: '600', fontSize: '13px', textTransform: 'lowercase', color: '#14213D' },
+    '.Input': { border: '1px solid #8A909E', borderRadius: '999px', padding: '14px 16px', boxShadow: 'none' },
+    '.Input:focus': { border: '2px solid #14213D', boxShadow: 'none' },
     '.Tab': { border: '1px solid #E3DBC8', boxShadow: 'none' },
     '.Tab--selected': { borderColor: '#14213D', boxShadow: 'none' },
   },
@@ -178,7 +178,7 @@ export default function CheckoutPage() {
         const key = config.stripePublishableKey || '';
         const amount = amountRef.current;
         if (!key.startsWith('pk_test_') || amount < 50) throw new Error('payment form is not ready');
-        const stripe = await loadStripe(key);
+        const stripe = await loadStripe(key, { developerTools: { assistant: { enabled: false } } });
         if (!stripe || dead) throw new Error('stripe.js did not load');
         const elements = stripe.elements({
           mode: 'payment',
@@ -186,7 +186,8 @@ export default function CheckoutPage() {
           currency: 'usd',
           appearance,
           loader: 'never',
-          excludedPaymentMethodTypes: ['klarna'],
+          allowedPaymentMethodTypes: ['card'],
+          excludedPaymentMethodTypes: ['klarna', 'cashapp', 'amazon_pay', 'us_bank_account', 'link'],
           paymentMethodOptions: {
             link: { setup_future_usage: 'none' },
           },
@@ -231,7 +232,7 @@ export default function CheckoutPage() {
         mounted.push(link);
         const payment = elements.create('payment', {
           layout: { type: 'accordion', defaultCollapsed: false, radios: 'if_multiple', spacedAccordionItems: false },
-          paymentMethodOrder: ['card', 'us_bank_account', 'cashapp'],
+          paymentMethodOrder: ['card'],
           wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
           walletOptions: { phoneNumberRequired: false },
           fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } },
@@ -605,9 +606,10 @@ const field = {
   backgroundColor: '#FFFDF8',
   borderWidth: 1,
   borderColor: '#E3DBC8',
-  borderRadius: 12,
+  borderRadius: 999,
+  minHeight: 48,
   paddingVertical: 14,
-  paddingHorizontal: 12,
+  paddingHorizontal: 16,
   marginTop: 6,
 };
 const fieldBad = { borderWidth: 2, borderColor: fieldErrorColor };
