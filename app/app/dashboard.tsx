@@ -14,7 +14,7 @@ import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components
 import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handoff';
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
-import { colors, useLayout } from '../src/theme';
+import { colors, radius, useLayout } from '../src/theme';
 import { useInstallBarHeight } from '../src/lib/overlay';
 import { PickupTimes } from '../src/components/PickupTimes';
 
@@ -359,9 +359,9 @@ export default function Dashboard() {
               </View>
               ) : null}
               {standTab === 'orders' ? (
-              <View style={{ width: '100%', marginTop: 32, alignItems: 'stretch' }}>
-                <Text style={packKicker}>pack list</Text>
-                {packDays.length === 0 ? <PayEmpty text="no bags to pack yet." /> : null}
+              <View style={creamCard}>
+                <Text style={sectionTitle}>pack list</Text>
+                {packDays.length === 0 ? <Text style={[packMeta, { marginTop: 6 }]}>no bags to pack yet.</Text> : null}
                 {packDays.map((day) => (
                   <View key={day.label} style={{ marginTop: 16 }}>
                     <Text style={packDay}>{day.label} · {day.bags} bag{day.bags === 1 ? '' : 's'}</Text>
@@ -519,8 +519,9 @@ function ProductEditor({
 
 const farmName = { fontFamily: 'Inter' as const, fontSize: 28, fontWeight: '600' as const, letterSpacing: -0.6, color: colors.navy, textAlign: 'center' as const };
 const statusLine = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.peri, marginTop: 10, textAlign: 'center' as const };
-const kicker = { fontFamily: 'Inter' as const, fontSize: 11, fontWeight: '600' as const, letterSpacing: 1.6, textTransform: 'uppercase' as const, color: colors.navy, textAlign: 'center' as const };
-const packKicker = { fontFamily: 'Inter' as const, fontSize: 11, fontWeight: '600' as const, letterSpacing: 1.6, textTransform: 'uppercase' as const, color: colors.navy, textAlign: 'left' as const };
+const sectionTitle = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
+const kicker = { ...sectionTitle, textAlign: 'center' as const };
+const packKicker = sectionTitle;
 const packDay = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
 const packName = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy, textAlign: 'left' as const };
 const packMeta = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.gray, marginTop: 2, textAlign: 'left' as const };
@@ -534,7 +535,8 @@ const quiet = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, colo
 const frame = { width: 168, height: 168, borderRadius: 22, overflow: 'hidden' as const, backgroundColor: colors.cream };
 const input = { fontFamily: 'Inter' as const, fontSize: 15, color: colors.navy, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.hair, paddingVertical: 10, marginTop: 8, width: '100%' as const };
 const methodCard = { marginTop: 12, backgroundColor: polish.card, borderWidth: 1, borderColor: polish.hairline, borderRadius: 16, padding: 16 };
-const progressCard = { width: '100%' as const, marginTop: 24, backgroundColor: polish.card, borderWidth: 1, borderColor: polish.hairline, borderRadius: 16, padding: 16, alignItems: 'flex-start' as const };
+const creamCard = { width: '100%' as const, marginTop: 24, backgroundColor: colors.cream, borderRadius: radius.surface, padding: 16, alignItems: 'flex-start' as const };
+const progressCard = creamCard;
 
 const HANDOFF_ROWS: { id: HandoffId; title: string; subtitle: string; fields: { key: string; label: string; placeholder: string; value: (handoff: Handoff) => string }[] }[] = [
   { id: 'farm_stand', title: 'farm stand', subtitle: 'shoppers stop by during set hours', fields: [

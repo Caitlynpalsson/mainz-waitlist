@@ -74,11 +74,9 @@ const summary = {
 };
 const kicker = {
   fontFamily: 'Inter' as const,
-  fontSize: 11,
+  fontSize: 16,
   fontWeight: '600' as const,
-  letterSpacing: 1.4,
-  textTransform: 'uppercase' as const,
-  color: colors.gray,
+  color: colors.navy,
 };
 const amount = {
   fontFamily: 'Inter' as const,
