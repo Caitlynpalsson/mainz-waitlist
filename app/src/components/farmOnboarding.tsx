@@ -156,7 +156,7 @@ export function FarmOnboarding({
           <Text style={quiet}>{fromSetup ? 'Paid every Monday. It usually lands in 1 to 3 days.' : 'your first payday is monday. it usually lands in 1 to 3 days.'}</Text>
           <View style={{ marginTop: 28, width: '100%' }}>
             {fromSetup ? (
-              <PrimaryButton label="Back to setup" onPress={onBack} />
+              <PrimaryButton label="back to setup" onPress={onBack} />
             ) : (
               <PrimaryButton label={busy ? 'saving…' : 'next'} disabled={busy} onPress={() => onNext({ payPref: 'bank transfer', payoutConnected: true })} />
             )}

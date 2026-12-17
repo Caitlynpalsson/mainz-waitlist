@@ -504,16 +504,16 @@ export default function ListingApproval() {
                 </View>
                 {confirmRemove === index ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Confirm remove ${product.name}`} onPress={() => { setConfirmRemove(null); void save(data.products.filter((_, i) => i !== index)); }} style={{ minHeight: 44, justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#9B1C1C' }}>Remove</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`confirm remove ${product.name}`} onPress={() => { setConfirmRemove(null); void save(data.products.filter((_, i) => i !== index)); }} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#9B1C1C' }}>remove</Text>
                     </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Cancel remove" onPress={() => setConfirmRemove(null)} style={{ minHeight: 44, justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654' }}>Cancel</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel="cancel remove" onPress={() => setConfirmRemove(null)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654' }}>cancel</Text>
                     </Pressable>
                   </View>
                 ) : (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product.name}`} onPress={() => setConfirmRemove(index)} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-                    <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654' }}>Remove</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`remove ${product.name}`} onPress={() => setConfirmRemove(index)} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654' }}>remove</Text>
                   </Pressable>
                 )}
               </View>
@@ -548,8 +548,8 @@ export default function ListingApproval() {
         {!step && data && !denied && !approved && filling && !profileTask && !productsTask ? (
           <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
             {look === 'page' && guideOpen ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back to setup" onPress={backToSetup} style={backToSetupRow}>
-                <Text style={backToSetupText}>Back to setup</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="back to setup" onPress={backToSetup} style={backToSetupRow}>
+                <Text style={backToSetupText}>back to setup</Text>
               </Pressable>
             ) : null}
             <Text style={headline}>tell us about your farm</Text>

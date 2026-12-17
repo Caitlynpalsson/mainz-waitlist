@@ -165,10 +165,26 @@ export function shortTown(address: string): string {
   return townFromAddress(address).toLowerCase().replace(/ city$/, '');
 }
 
-/** Checkout pill, like "wed 3:30-5:30pm · riverton". */
+const CADENCE = ['1st of the month', '15th of the month', 'last day of the month', 'every other week'];
+
+/** Shopper-facing day phrase. Plain weekdays stay short. "every wed" and monthly phrases stay whole. */
+export function schedulePhrase(schedule: string): string {
+  const text = plainTimeCopy(schedule);
+  if (!text) return '';
+  const cadence = CADENCE.find((phrase) => text === phrase || text.includes(phrase));
+  if (cadence) return cadence;
+  if (text.startsWith('every ')) {
+    const days = daysInSchedule(text);
+    if (days.length) return days.map((day) => `every ${day}`).join(', ');
+    return text;
+  }
+  return pickupDayShort(text);
+}
+
+/** Checkout pill, like "wed 3:30-5:30 pm · riverton". */
 export function pickupSpotPill(option: PickupOption): string {
   const schedule = option.schedule.toLowerCase();
-  const day = DAY[schedule] || '';
+  const day = schedulePhrase(schedule);
   const time = plainTimeCopy(option.windows[0] || '');
   const when = [day, time].filter(Boolean).join(' ') || (schedule.includes('appointment') ? 'by appointment' : schedule);
   const town = shortTown(option.address);
@@ -218,11 +234,11 @@ export function pickupSpotNote(option: PickupOption, saved?: ConfirmedPickup | n
   const town = shortTown(option.address);
   const confirmedTime = saved?.confirmed ? plainTimeCopy(saved.time || '') : '';
   const when = confirmedTime
-    ? [pickupDayShort(saved?.day || ''), confirmedTime].filter(Boolean).join(' ')
+    ? [schedulePhrase(saved?.day || '') || pickupDayShort(saved?.day || ''), confirmedTime].filter(Boolean).join(' ')
     : (() => {
       const hours = pickupHoursText(option);
       if (!hours) return MISSING_HOURS;
-      return [pickupDayShort(option.schedule), hours].filter(Boolean).join(' ');
+      return [schedulePhrase(option.schedule), hours].filter(Boolean).join(' ');
     })();
   return [town, when, cutoff].filter(Boolean).join(' · ');
 }
@@ -257,11 +273,11 @@ export function pickupTownLine(options: PickupOption[], override = ''): string {
   return `pickup in ${places.slice(0, -1).join(', ')}, and ${places[places.length - 1]}`;
 }
 
-/** Nearest first. Same distance keeps the original order. Unknown zips are left out. */
+/** Nearest first. Same distance keeps the original order. Stops with no zip stay at the end so a new spot is still listed. */
 export function orderPickupOptions(options: PickupOption[], shopperZip: string): PickupOption[] {
   const shopper = zipPoint(digitsZip(shopperZip));
-  if (!shopper) return [];
-  return options
+  if (!shopper) return options.slice();
+  const ranked = options
     .map((option, index) => {
       const point = optionPoint(option);
       return { option, index, miles: point ? haversineMiles(shopper, point) : Number.POSITIVE_INFINITY };
@@ -269,6 +285,8 @@ export function orderPickupOptions(options: PickupOption[], shopperZip: string):
     .filter((row) => row.miles < Number.POSITIVE_INFINITY)
     .sort((a, b) => a.miles - b.miles || a.index - b.index)
     .map((row) => row.option);
+  const placed = new Set(ranked);
+  return [...ranked, ...options.filter((option) => !placed.has(option))];
 }
 
 /** The nearest stop, plus one quieter alternative. Not the full list. */
@@ -285,7 +303,10 @@ export function checkoutSpots(options: PickupOption[], shopperZip: string): {
   others: PickupOption[];
   visible: PickupOption[];
 } {
-  const visible = orderPickupOptions(options, shopperZip).slice(0, 3);
+  const ordered = orderPickupOptions(options, shopperZip);
+  const placed = ordered.filter((option) => optionPoint(option));
+  const unplaced = ordered.filter((option) => !optionPoint(option));
+  const visible = [...placed.slice(0, 3), ...unplaced];
   return {
     nearest: visible[0] || null,
     alternative: visible[1] || null,
@@ -496,6 +517,10 @@ export type PickupSpotInput = {
   cutoffDay: string;
   cutoffTime: string;
   note: string;
+  /** Kept when a stop already has one. A city can fill it in when this is blank. */
+  zip?: string;
+  /** Monthly or repeating phrase, used instead of weekdays. */
+  when?: string;
 };
 
 export type BuiltPickupStop = {
@@ -504,7 +529,7 @@ export type BuiltPickupStop = {
 };
 
 export function emptyPickupSpot(): PickupSpotInput {
-  return { name: '', city: '', address: '', days: [], start: '', end: '', cutoffDay: '', cutoffTime: '', note: '' };
+  return { name: '', city: '', address: '', days: [], start: '', end: '', cutoffDay: '', cutoffTime: '', note: '', zip: '', when: '' };
 }
 
 /** One fulfillment stop: name, address with city, weekday schedule, one window, cutoff, optional shopper note. */
@@ -513,6 +538,7 @@ export function buildPickupStop(input: PickupSpotInput): BuiltPickupStop {
   const city = plainTimeCopy(input.city);
   const street = plainTimeCopy(input.address);
   const address = [street, city].filter(Boolean).join(', ');
+  const zip = digitsZip(input.zip || '') || digitsZip(street) || digitsZip(address) || zipForCity(city);
   const days: string[] = [];
   for (const raw of input.days) {
     const day = daysInSchedule(raw)[0];
@@ -521,6 +547,8 @@ export function buildPickupStop(input: PickupSpotInput): BuiltPickupStop {
   const start = plainTimeCopy(input.start);
   const end = plainTimeCopy(input.end);
   const window = end ? [start, end].filter(Boolean).join('-') : start;
+  const when = plainTimeCopy(input.when || '');
+  const schedule = when || days.map((day) => `every ${day}`).join(', ');
   const cutoffDay = daysInSchedule(input.cutoffDay)[0] || '';
   const cutoffTime = plainTimeCopy(input.cutoffTime);
   const cutoffCore = [cutoffDay, cutoffTime].filter(Boolean).join(' ');
@@ -529,10 +557,10 @@ export function buildPickupStop(input: PickupSpotInput): BuiltPickupStop {
     option: {
       name,
       address,
-      zip: digitsZip(address),
+      zip,
       lat: null,
       lng: null,
-      schedule: days.join(', '),
+      schedule,
       windows: window ? [window] : [],
       cutoff,
       feeCents: 0,
@@ -553,17 +581,71 @@ export function inputFromOption(option: PickupOption, note = ''): PickupSpotInpu
   const cutoff = plainTimeCopy(option.cutoff).replace(/^order by\s+/, '');
   const cutoffDay = daysInSchedule(cutoff)[0] || '';
   const cutoffTime = cutoffDay ? cutoff.replace(new RegExp(`\\b${cutoffDay}\\b`), '').replace(/\s+/g, ' ').trim() : cutoff;
+  const schedule = plainTimeCopy(option.schedule);
+  const when = CADENCE.find((phrase) => schedule === phrase || schedule.includes(phrase)) || '';
   return {
     name: plainTimeCopy(option.name),
     city: shortTown(option.address),
     address: plainTimeCopy(street),
-    days: daysInSchedule(option.schedule),
+    days: when ? [] : daysInSchedule(option.schedule),
     start: split.start,
     end: split.end,
     cutoffDay,
     cutoffTime,
     note: plainTimeCopy(note),
+    zip: option.zip || digitsZip(option.address),
+    when,
   };
+}
+
+/** Shopper list: keep every existing stop and its zip, then apply edits, removals, and new spots. */
+export function applyDemoSpots(
+  existing: PickupOption[],
+  spots: Array<PickupSpotInput & { id: string }>,
+  hidden: string[] = [],
+): Array<PickupOption & { note?: string; id: string }> {
+  const gone = new Set(hidden);
+  const savedById = new Map(spots.map((spot) => [spot.id, spot]));
+  const used = new Set<string>();
+  const kept = existing.filter((option) => !gone.has(pickupStopKey(option))).map((option) => {
+    const key = pickupStopKey(option);
+    const saved = savedById.get(key);
+    if (!saved) return { ...option, id: key };
+    used.add(saved.id);
+    const built = buildPickupStop({ ...saved, zip: saved.zip || option.zip });
+    return {
+      ...built.option,
+      zip: built.option.zip || option.zip,
+      lat: option.lat,
+      lng: option.lng,
+      note: built.note,
+      id: key,
+    };
+  });
+  const added = spots.filter((spot) => !used.has(spot.id) && !gone.has(spot.id)).map((spot) => {
+    const built = buildPickupStop(spot);
+    return { ...built.option, note: built.note, id: spot.id };
+  });
+  return [...kept, ...added];
+}
+
+function zipForCity(city: string): string {
+  const query = city.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim().replace(/ city$/, '');
+  if (!query) return '';
+  const towns = (places as { towns?: { n: string; lat: number; lng: number }[] }).towns || [];
+  const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim().replace(/ city$/, '');
+  const town = towns.find((row) => norm(row.n) === query) || towns.find((row) => norm(row.n).startsWith(query));
+  if (!town) return '';
+  let best = '';
+  let bestMiles = Number.POSITIVE_INFINITY;
+  for (const zip of zipRows) {
+    const miles = haversineMiles(town, zip);
+    if (miles < bestMiles) {
+      best = zip.n;
+      bestMiles = miles;
+    }
+  }
+  return best;
 }
 
 function splitWindow(raw: string): { start: string; end: string } {

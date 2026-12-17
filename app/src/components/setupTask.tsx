@@ -178,12 +178,12 @@ function BackToSetup({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Back to setup"
+      accessibilityLabel="back to setup"
       onPress={onPress}
       {...keyboardFocus}
       style={backBtn}
     >
-      <Text style={backText}>{'< Back to setup'}</Text>
+      <Text style={backText}>{'< back to setup'}</Text>
     </Pressable>
   );
 }

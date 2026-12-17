@@ -9,7 +9,7 @@ import papa from '../../../api/samples/papa-bears-honey-fulfillment.json';
 import poorBoy from '../../../api/samples/poor-boy-farms-fulfillment.json';
 import utahMeat from '../../../api/samples/utah-natural-meat-fulfillment.json';
 import { chooseDemoStops, SAMPLE_MATCHERS } from '../../../api/src/demoStops';
-import { buildPickupStop, inputFromOption, lookupPickupTime, parseFulfillment, pickupSpotNote, pickupStopKey, pickupStopView, plainTimeCopy, readPickupTimes, type ConfirmedPickup, type PickupOption, type PickupSpotInput, type PickupTimeSave } from '../../../api/src/fulfillment';
+import { applyDemoSpots, buildPickupStop, lookupPickupTime, parseFulfillment, pickupSpotNote, pickupStopKey, pickupStopView, plainTimeCopy, readPickupTimes, type ConfirmedPickup, type PickupOption, type PickupSpotInput, type PickupTimeSave } from '../../../api/src/fulfillment';
 import { api } from './api';
 
 /** Preview shares the live database. Confirmations stay on this phone unless this is set to 1. */
@@ -18,6 +18,9 @@ export const PICKUP_TIMES_DEMO = process.env.EXPO_PUBLIC_PICKUP_TIMES_LIVE !== '
 const SAVE_KEY = 'mainz.pickupTimes.v1';
 const FLAG_KEY = 'mainz.pickupFlags.v1';
 const SPOT_KEY = 'mainz.pickupSpots.v1';
+
+/** 87 Farms listing. Dashboard demoStops=87 and this listing share one spot list. */
+export const DEMO_87_LISTING = 'lk_b3f152461550767e5f9c0f5dbf2f6d97';
 
 export type SavedPickupSpot = PickupSpotInput & { id: string };
 
@@ -110,7 +113,24 @@ export function notedPickup(farmName: string, option: PickupOption, accountId = 
   return [base, extra].filter(Boolean).join(' · ');
 }
 
-type SpotBook = { spots: SavedPickupSpot[] };
+type SpotBook = { spots: SavedPickupSpot[]; hidden: string[] };
+
+function shares87Demo(farmName: string, accountId: string, forceSample: string): boolean {
+  const sample = forceSample.trim().toLowerCase();
+  const name = farmName.trim().toLowerCase();
+  const id = accountId.trim().toLowerCase();
+  return sample === '87' || sample.includes('87') || sample.includes('anderson')
+    || id === DEMO_87_LISTING
+    || name.includes('87') || name.includes('anderson');
+}
+
+function demoSpotAliases(farmName: string, accountId: string, forceSample = ''): string[] {
+  const keys: string[] = [];
+  if (shares87Demo(farmName, accountId, forceSample)) keys.push(DEMO_87_LISTING);
+  if (accountId.trim()) keys.push(accountKey(farmName, accountId));
+  if (farmName.trim()) keys.push(accountKey(farmName));
+  return [...new Set(keys)];
+}
 
 function readSpotBooks(): Record<string, SpotBook> {
   if (typeof localStorage === 'undefined') return {};
@@ -118,8 +138,8 @@ function readSpotBooks(): Record<string, SpotBook> {
     const parsed = JSON.parse(localStorage.getItem(SPOT_KEY) || '{}') as Record<string, unknown>;
     const next: Record<string, SpotBook> = {};
     for (const [key, value] of Object.entries(parsed)) {
-      const spots = readSavedSpots(value);
-      if (spots) next[key] = { spots };
+      const book = readSavedBook(value);
+      if (book) next[key] = book;
     }
     return next;
   } catch {
@@ -127,10 +147,10 @@ function readSpotBooks(): Record<string, SpotBook> {
   }
 }
 
-function readSavedSpots(raw: unknown): SavedPickupSpot[] | null {
-  const book = raw && typeof raw === 'object' ? raw as { spots?: unknown } : null;
+function readSavedBook(raw: unknown): SpotBook | null {
+  const book = raw && typeof raw === 'object' ? raw as { spots?: unknown; hidden?: unknown } : null;
   if (!book || !Array.isArray(book.spots)) return null;
-  return book.spots.map((item) => {
+  const spots = book.spots.map((item) => {
     const row = item && typeof item === 'object' ? item as Partial<SavedPickupSpot> : {};
     return {
       id: String(row.id || '').slice(0, 80),
@@ -143,44 +163,39 @@ function readSavedSpots(raw: unknown): SavedPickupSpot[] | null {
       cutoffDay: String(row.cutoffDay || ''),
       cutoffTime: String(row.cutoffTime || ''),
       note: String(row.note || ''),
+      zip: String(row.zip || ''),
+      when: String(row.when || ''),
     };
   }).filter((spot) => spot.id && spot.name.trim());
+  const hidden = Array.isArray(book.hidden) ? book.hidden.map((id) => String(id)).filter(Boolean) : [];
+  return { spots, hidden };
 }
 
-export function readSpotBook(farmName = '', accountId = ''): SpotBook | null {
+export function readSpotBook(farmName = '', accountId = '', forceSample = ''): SpotBook | null {
   const all = readSpotBooks();
-  const id = accountKey(farmName, accountId);
-  const name = accountKey(farmName);
-  if (accountId.trim() && all[id]) return all[id];
-  if (farmName.trim() && all[name]) return all[name];
+  for (const key of demoSpotAliases(farmName, accountId, forceSample)) {
+    if (all[key]) return all[key];
+  }
   return null;
 }
 
-export function hasLocalSpots(farmName = '', accountId = ''): boolean {
-  return readSpotBook(farmName, accountId) != null;
+export function hasLocalSpots(farmName = '', accountId = '', forceSample = ''): boolean {
+  const book = readSpotBook(farmName, accountId, forceSample);
+  return !!book && (book.spots.length > 0 || book.hidden.length > 0);
 }
 
-export function withLocalSpots(farmName: string, accountId: string, options: PickupOption[]): Array<PickupOption & { note?: string }> {
-  const book = readSpotBook(farmName, accountId);
+export function withLocalSpots(farmName: string, accountId: string, options: PickupOption[], forceSample = ''): Array<PickupOption & { note?: string }> {
+  const book = readSpotBook(farmName, accountId, forceSample);
   if (!book) return options;
-  return book.spots.map((spot) => {
-    const built = buildPickupStop(spot);
-    return { ...built.option, note: built.note };
-  });
-}
-
-export function spotFromStop(stop: PickupStopRow, id = stop.key): SavedPickupSpot {
-  const input = inputFromOption(optionFromStop(stop));
-  return { id, ...input };
+  return applyDemoSpots(options, book.spots, book.hidden);
 }
 
 /** Demo mode never calls the Worker. Live mode also keeps a phone copy, then posts. */
-export async function persistFarmSpots(input: { kind: 'farm' | 'listing'; id: string; farmName: string; spots: SavedPickupSpot[] }): Promise<void> {
+export async function persistFarmSpots(input: { kind: 'farm' | 'listing'; id: string; farmName: string; spots: SavedPickupSpot[]; hidden?: string[]; forceSample?: string }): Promise<void> {
+  const book = { spots: input.spots, hidden: input.hidden || [] };
   if (typeof localStorage !== 'undefined') {
     const all = readSpotBooks();
-    const book = { spots: input.spots };
-    if (input.farmName.trim()) all[accountKey(input.farmName)] = book;
-    if (input.id.trim()) all[accountKey(input.farmName, input.id)] = book;
+    for (const key of demoSpotAliases(input.farmName, input.id, input.forceSample || '')) all[key] = book;
     localStorage.setItem(SPOT_KEY, JSON.stringify(all));
   }
   if (PICKUP_TIMES_DEMO || !input.id) return;
@@ -189,6 +204,7 @@ export async function persistFarmSpots(input: { kind: 'farm' | 'listing'; id: st
       const built = buildPickupStop(spot);
       return { ...built.option, note: built.note };
     }),
+    hidden: book.hidden,
   });
   if (input.kind === 'farm') {
     await api('/api/farm/pickup-spots', { method: 'POST', headers: { 'x-farm-token': input.id }, body });

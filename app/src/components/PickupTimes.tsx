@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { buildPickupStop, emptyPickupSpot, inputFromOption, pickupStopView, type PickupSpotInput, type PickupTimeSave } from '../../../api/src/fulfillment';
+import { applyDemoSpots, emptyPickupSpot, inputFromOption, pickupStopView, plainTimeCopy, schedulePhrase, type PickupOption, type PickupSpotInput, type PickupTimeSave } from '../../../api/src/fulfillment';
 import { color, colors } from '../theme';
 import {
   PICKUP_TIMES_DEMO,
@@ -10,14 +10,11 @@ import {
   persistPickupTimes,
   readSpotBook,
   savedPickupTimes,
-  spotFromStop,
   stopsFromPills,
   type PickupStopRow,
-  type SavedPickupSpot,
 } from '../lib/pickupTimesDemo';
 
 type Row = PickupStopRow & { confirmed: boolean; note: string; id: string };
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 export function PickupTimes({
   farmName,
@@ -53,18 +50,11 @@ export function PickupTimes({
 
   useEffect(() => {
     const saved = savedPickupTimes(farmName, accountId);
-    const book = readSpotBook(farmName, accountId);
-    const base = book
-      ? book.spots.map((spot) => rowFromSpot(spot, saved))
-      : source.stops.map((stop) => rowFromBase(stop, saved));
-    setRows(base);
-  }, [farmName, accountId, source, revision]);
-
-  function listedSpots(): SavedPickupSpot[] {
-    const book = readSpotBook(farmName, accountId);
-    if (book) return book.spots;
-    return source.stops.map((stop) => spotFromStop(stop));
-  }
+    const book = readSpotBook(farmName, accountId, forceSample);
+    const existing = source.stops.map((stop) => optionFromStop(stop));
+    const merged = applyDemoSpots(existing, book?.spots || [], book?.hidden || []);
+    setRows(merged.map((option) => rowFromOption(option, saved)));
+  }, [farmName, accountId, forceSample, source, revision]);
 
   function openAdd() {
     setEditingId('');
@@ -74,9 +64,10 @@ export function PickupTimes({
   }
 
   function openEdit(row: Row) {
-    const spot = listedSpots().find((item) => item.id === row.id);
+    const book = readSpotBook(farmName, accountId, forceSample);
+    const spot = book?.spots.find((item) => item.id === row.id);
     setEditingId(row.id);
-    setDraft(spot || { id: row.id, ...inputFromOption(optionFromStop(row), row.note) });
+    setDraft(spot || { ...inputFromOption(optionFromStop(row), row.note), zip: row.zip });
     setFormError('');
     setForm('edit');
   }
@@ -86,28 +77,31 @@ export function PickupTimes({
       setFormError('add a spot name.');
       return;
     }
+    const book = readSpotBook(farmName, accountId, forceSample) || { spots: [], hidden: [] };
     const id = editingId || `spot-${Date.now().toString(36)}`;
-    const spots = listedSpots();
-    const next = editingId
-      ? spots.map((spot) => spot.id === editingId ? { ...draft, id } : spot)
-      : [...spots, { ...draft, id }];
-    void persistFarmSpots({ kind, id: accountId, farmName, spots: next });
+    const zip = draft.zip || rows.find((row) => row.id === id)?.zip || '';
+    const spots = [...book.spots.filter((spot) => spot.id !== id), { ...draft, id, zip }];
+    const hidden = book.hidden.filter((item) => item !== id);
+    void persistFarmSpots({ kind, id: accountId, farmName, spots, hidden, forceSample });
     setForm(null);
     setFormError('');
     setRevision((value) => value + 1);
   }
 
   function removeSpot(row: Row) {
-    const spots = listedSpots().filter((spot) => spot.id !== row.id);
-    void persistFarmSpots({ kind, id: accountId, farmName, spots });
+    const book = readSpotBook(farmName, accountId, forceSample) || { spots: [], hidden: [] };
+    const spots = book.spots.filter((spot) => spot.id !== row.id);
+    const base = source.stops.some((stop) => stop.key === row.id);
+    const hidden = base ? [...book.hidden.filter((item) => item !== row.id), row.id] : book.hidden.filter((item) => item !== row.id);
+    void persistFarmSpots({ kind, id: accountId, farmName, spots, hidden, forceSample });
     if (editingId === row.id) setForm(null);
     setRevision((value) => value + 1);
   }
 
-  function confirm(index: number) {
-    const row = rows[index];
-    if (!row || !row.time.trim()) return;
-    const next = rows.map((item, i) => i === index ? { ...item, confirmed: true } : item);
+  const pending = rows.filter((row) => !row.confirmed && row.time.trim());
+
+  function confirmAll() {
+    const next = rows.map((row) => row.time.trim() ? { ...row, confirmed: true } : row);
     setRows(next);
     const times: PickupTimeSave[] = next.filter((item) => item.confirmed && item.time.trim()).map((item) => ({
       key: item.key,
@@ -118,10 +112,7 @@ export function PickupTimes({
     void persistPickupTimes({ kind, id: accountId, farmName, times, replaceKeys: rows.map((item) => item.key) });
   }
 
-  const cardStyle = compact ? [card, { marginTop: 0, padding: 8 }] : card;
-  const spotStyle = compact ? [spot, { marginTop: 4, paddingTop: 4 }] : spot;
-  const fieldStyle = compact ? [field, { marginTop: 2, minHeight: 44 }] : field;
-  const buttonStyle = compact ? [button, { marginTop: 4, minHeight: 44 }] : button;
+  const cardStyle = compact ? [card, { marginTop: 0 }] : card;
 
   return (
     <View style={cardStyle}>
@@ -131,11 +122,10 @@ export function PickupTimes({
           <Text style={plusText}>+</Text>
         </Pressable>
       </View>
-      <Text style={[quiet, compact ? { marginTop: 2 } : null]}>
+      <Text style={quiet}>
         {rows.length ? '' : 'no pickup spots on file for this farm yet. '}
-        {compact ? '' : (source.fromSample || forceSample ? 'sample pickup spots. ' : '')}
-        {rows.length ? 'tap looks right, or change the day and time. ' : ''}
-        {PICKUP_TIMES_DEMO && !compact ? 'saved on this phone.' : ''}
+        {source.fromSample || forceSample ? 'sample pickup spots. ' : ''}
+        {PICKUP_TIMES_DEMO ? 'saved on this phone.' : ''}
       </Text>
       {form ? (
         <View style={formCard}>
@@ -143,107 +133,141 @@ export function PickupTimes({
           <Field label="spot name" value={draft.name} onChange={(name) => setDraft({ ...draft, name })} placeholder="jenkins lane" />
           <Field label="city" value={draft.city} onChange={(city) => setDraft({ ...draft, city })} placeholder="west jordan" />
           <Field label="address or meeting point" value={draft.address} onChange={(address) => setDraft({ ...draft, address })} placeholder="street, or where to meet" />
-          <Text style={label}>days</Text>
-          <View style={dayRow}>
-            {DAYS.map((day) => {
-              const on = draft.days.includes(day);
-              return (
-                <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={day} onPress={() => setDraft({ ...draft, days: on ? draft.days.filter((item) => item !== day) : [...draft.days, day] })} style={[dayChip, on ? dayOn : null]}>
-                  <Text style={dayText}>{day}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Field label="start time" value={draft.start} onChange={(start) => setDraft({ ...draft, start })} placeholder="3:30" />
-          <Field label="end time" value={draft.end} onChange={(end) => setDraft({ ...draft, end })} placeholder="5:30 pm" />
-          <Text style={label}>order cutoff day</Text>
-          <View style={dayRow}>
-            {DAYS.map((day) => {
-              const on = draft.cutoffDay === day;
-              return (
-                <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`cutoff ${day}`} onPress={() => setDraft({ ...draft, cutoffDay: on ? '' : day })} style={[dayChip, on ? dayOn : null]}>
-                  <Text style={dayText}>{day}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Field label="order cutoff time" value={draft.cutoffTime} onChange={(cutoffTime) => setDraft({ ...draft, cutoffTime })} placeholder="5 pm" />
+          <Picker
+            label="day"
+            value={daySummary(draft)}
+            options={[...WEEKLY.map(([, label]) => label), ...CADENCE]}
+            selected={new Set(draft.when ? [draft.when] : draft.days.map((day) => WEEKLY.find(([key]) => key === day)?.[1] || ''))}
+            onPick={(value) => {
+              if (CADENCE.includes(value)) {
+                setDraft({ ...draft, when: draft.when === value ? '' : value, days: [] });
+                return;
+              }
+              const key = WEEKLY.find(([, label]) => label === value)?.[0] || '';
+              const days = draft.days.includes(key) ? draft.days.filter((item) => item !== key) : [...draft.days, key];
+              setDraft({ ...draft, when: '', days });
+            }}
+          />
+          <Picker label="start time" value={draft.start || 'pick a start'} options={TIMES} selected={new Set(draft.start ? [draft.start] : [])} onPick={(start) => setDraft({ ...draft, start: draft.start === start ? '' : start })} single />
+          <Picker label="end time" value={draft.end || 'pick an end'} options={TIMES} selected={new Set(draft.end ? [draft.end] : [])} onPick={(end) => setDraft({ ...draft, end: draft.end === end ? '' : end })} single />
+          <Picker label="order cutoff day" value={draft.cutoffDay ? `every ${FULL[draft.cutoffDay] || draft.cutoffDay}` : 'pick a day'} options={WEEKLY.map(([, label]) => label)} selected={new Set(draft.cutoffDay ? [`every ${FULL[draft.cutoffDay]}`] : [])} onPick={(value) => { const key = WEEKLY.find(([, label]) => label === value)?.[0] || ''; setDraft({ ...draft, cutoffDay: draft.cutoffDay === key ? '' : key }); }} single />
+          <Picker label="order cutoff time" value={draft.cutoffTime || 'pick a time'} options={TIMES} selected={new Set(draft.cutoffTime ? [draft.cutoffTime] : [])} onPick={(cutoffTime) => setDraft({ ...draft, cutoffTime: draft.cutoffTime === cutoffTime ? '' : cutoffTime })} single />
           <Field label="note for shoppers" value={draft.note} onChange={(note) => setDraft({ ...draft, note })} placeholder="optional" />
           {formError ? <Text style={errorText}>{formError}</Text> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={form === 'edit' ? 'save this spot' : 'add this spot'} onPress={saveSpot} style={button}>
             <Text style={buttonText}>{form === 'edit' ? 'save this spot' : 'add this spot'}</Text>
           </Pressable>
+          {form === 'edit' ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="remove this spot" onPress={() => { const row = rows.find((item) => item.id === editingId); if (row) removeSpot(row); }} style={textHit}>
+              <Text style={textBtn}>remove</Text>
+            </Pressable>
+          ) : null}
           <Pressable accessibilityRole="button" accessibilityLabel="cancel" onPress={() => { setForm(null); setFormError(''); }} style={textHit}>
             <Text style={textBtn}>cancel</Text>
           </Pressable>
         </View>
       ) : null}
-      {rows.map((row, index) => {
-        const prefill = source.stops.find((stop) => stop.key === row.key) || source.stops[index];
-        const edited = !!prefill && (row.day !== prefill.day || row.time !== prefill.time);
-        const label = row.confirmed ? 'saved on this phone' : !row.time.trim() ? 'add a time' : edited ? 'save this time' : 'looks right';
+      {rows.map((row) => {
+        const summary = rowSummary(row);
         return (
-          <View key={row.id} style={spotStyle}>
-            <Text style={spotName}>{row.name.toLowerCase()}{row.town ? ` · ${row.town}` : ''}</Text>
-            {row.note ? <Text style={quiet}>{row.note}</Text> : null}
-            <TextInput
-              value={row.day}
-              onChangeText={(day) => setRows(rows.map((item, i) => i === index ? { ...item, day, confirmed: false } : item))}
-              placeholder="day"
-              placeholderTextColor={colors.gray}
-              autoCapitalize="none"
-              accessibilityLabel={`day for ${row.name}`}
-              style={fieldStyle}
-            />
-            <TextInput
-              value={row.time}
-              onChangeText={(time) => setRows(rows.map((item, i) => i === index ? { ...item, time, confirmed: false } : item))}
-              placeholder="time"
-              placeholderTextColor={colors.gray}
-              autoCapitalize="none"
-              accessibilityLabel={`time for ${row.name}`}
-              style={fieldStyle}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${label} for ${row.name}${row.day ? ` ${row.day}` : ''}`}
-              disabled={!row.time.trim() || row.confirmed}
-              onPress={() => confirm(index)}
-              style={[buttonStyle, (!row.time.trim() || row.confirmed) ? buttonQuiet : null]}
-            >
-              <Text style={[buttonText, (!row.time.trim() || row.confirmed) ? { color: colors.navy } : null]}>{label}</Text>
-            </Pressable>
-            <View style={rowActions}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`edit ${row.name}`} onPress={() => openEdit(row)} style={textHit}>
-                <Text style={textBtn}>edit</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={`remove ${row.name}`} onPress={() => removeSpot(row)} style={textHit}>
-                <Text style={textBtn}>remove</Text>
-              </Pressable>
+          <View key={row.id} style={spotRow}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={spotName}>{row.name.toLowerCase()}{row.town ? ` · ${row.town}` : ''}</Text>
+              <Text style={summary ? line : muted}>{summary || 'needs a day and time'}</Text>
+              {row.confirmed ? <Text style={tag}>confirmed</Text> : null}
             </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`edit ${row.name}`} onPress={() => openEdit(row)} style={textHit}>
+              <Text style={textBtn}>edit</Text>
+            </Pressable>
           </View>
         );
       })}
+      {pending.length ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="all look right" onPress={confirmAll} style={confirmChip}>
+          <Text style={textBtn}>all look right</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-function rowFromBase(stop: PickupStopRow, saved: PickupTimeSave[]): Row {
-  const known = saved.find((item) => item.key === stop.key);
+const WEEKLY: [string, string][] = [
+  ['mon', 'every monday'],
+  ['tue', 'every tuesday'],
+  ['wed', 'every wednesday'],
+  ['thu', 'every thursday'],
+  ['fri', 'every friday'],
+  ['sat', 'every saturday'],
+  ['sun', 'every sunday'],
+];
+const FULL: Record<string, string> = { mon: 'monday', tue: 'tuesday', wed: 'wednesday', thu: 'thursday', fri: 'friday', sat: 'saturday', sun: 'sunday' };
+const CADENCE = ['1st of the month', '15th of the month', 'last day of the month', 'every other week'];
+const TIMES = timeChoices();
+
+function timeChoices(): string[] {
+  const out: string[] = [];
+  for (let minutes = 6 * 60; minutes <= 21 * 60; minutes += 30) {
+    const hour24 = Math.floor(minutes / 60);
+    const minute = minutes % 60;
+    const suffix = hour24 >= 12 ? 'pm' : 'am';
+    const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    out.push(`${hour}:${minute === 0 ? '00' : '30'} ${suffix}`);
+  }
+  return out;
+}
+
+function daySummary(draft: PickupSpotInput): string {
+  if (draft.when) return draft.when;
+  if (!draft.days.length) return 'pick a day';
+  return draft.days.map((day) => `every ${FULL[day] || day}`).join(', ');
+}
+
+function rowSummary(row: Row): string {
+  const when = schedulePhrase(row.schedule);
+  const shown = when && !when.startsWith('every ') && !CADENCE.includes(when) && /^(mon|tue|wed|thu|fri|sat|sun)(, (mon|tue|wed|thu|fri|sat|sun))*$/.test(when)
+    ? when.split(', ').map((day) => `every ${day}`).join(', ')
+    : when;
+  const time = plainTimeCopy(row.time);
+  const cutoff = plainTimeCopy(row.cutoff);
+  const order = cutoff ? (cutoff.startsWith('order by') ? cutoff : `order by ${cutoff}`) : '';
+  return [shown, time, order].filter(Boolean).join(' · ');
+}
+
+function rowFromOption(option: PickupOption & { note?: string; id: string }, saved: PickupTimeSave[]): Row {
+  const view = pickupStopView(option);
+  const known = saved.find((item) => item.key === view.key);
   return {
-    ...stop,
-    id: stop.key,
-    note: '',
-    day: known?.day || stop.day,
-    time: known?.time || stop.time,
+    ...view,
+    id: option.id,
+    note: option.note || '',
+    day: known?.day || view.day,
+    time: known?.time || view.time,
     confirmed: !!known?.confirmed && !!(known?.time || '').trim(),
   };
 }
 
-function rowFromSpot(spot: SavedPickupSpot, saved: PickupTimeSave[]): Row {
-  const built = buildPickupStop(spot);
-  const view = pickupStopView(built.option);
-  return { ...rowFromBase(view, saved), id: spot.id, note: built.note };
+function Picker({ label, value, options, selected, onPick, single = false }: { label: string; value: string; options: string[]; selected: Set<string>; onPick: (value: string) => void; single?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ width: '100%', marginTop: 12 }}>
+      <Text style={labelStyle}>{label}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setOpen((current) => !current)} style={formField}>
+        <Text style={{ fontFamily: 'Inter', fontSize: 16, color: colors.navy }}>{value}</Text>
+      </Pressable>
+      {open ? (
+        <View style={menu}>
+          {options.map((option) => {
+            const on = selected.has(option);
+            return (
+              <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={option} onPress={() => { onPick(option); if (single) setOpen(false); }} style={[menuRow, on ? dayOn : null]}>
+                <Text style={dayText}>{option}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder: string }) {
@@ -278,12 +302,16 @@ const plusText = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 32, c
 const formCard = { marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E3DBC8' };
 const label = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy, marginTop: 12 };
 const labelStyle = label;
-const formField = { fontFamily: 'Inter' as const, fontSize: 16, color: colors.navy, backgroundColor: colors.white, borderRadius: 999, minHeight: 44, marginTop: 8, paddingHorizontal: 16, width: '100%' as const, alignSelf: 'stretch' as const };
-const dayRow = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginTop: 8 };
-const dayChip = { minWidth: 44, minHeight: 44, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const };
+const formField = { justifyContent: 'center' as const, backgroundColor: colors.white, borderRadius: 999, minHeight: 44, marginTop: 8, paddingHorizontal: 16, width: '100%' as const, alignSelf: 'stretch' as const };
 const dayOn = { backgroundColor: color.periwinkle };
-const dayText = { fontFamily: 'Inter' as const, fontSize: 14, fontWeight: '600' as const, color: colors.navy };
-const textHit = { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 8 };
+const dayText = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
+const textHit = { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 4 };
 const textBtn = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600' as const, color: colors.navy };
-const rowActions = { flexDirection: 'row' as const, gap: 8, marginTop: 4 };
 const errorText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: colors.red, marginTop: 8 };
+const spotRow = { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#E3DBC8' };
+const line = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.navy, marginTop: 4 };
+const muted = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, color: colors.gray, marginTop: 4 };
+const tag = { alignSelf: 'flex-start' as const, marginTop: 8, backgroundColor: color.periwinkleSoft, color: colors.navy, fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, borderRadius: 999, overflow: 'hidden' as const, paddingHorizontal: 8, paddingVertical: 3 };
+const confirmChip = { alignSelf: 'flex-start' as const, marginTop: 18, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: color.periwinkle, justifyContent: 'center' as const };
+const menu = { marginTop: 8, maxHeight: 220, borderRadius: 16, backgroundColor: colors.white, overflow: 'hidden' as const };
+const menuRow = { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 16 };
