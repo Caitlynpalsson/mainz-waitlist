@@ -14,8 +14,7 @@ import { PayEmpty, PayRow, PaySummary, nextMondayLabel } from '../src/components
 import { emptyHandoff, type Handoff, type HandoffId } from '../../api/src/handoff';
 import { parseCutoff, storeCutoff } from '../../api/src/schedule';
 import { LabeledField, ProgressBar, SwitchRow, polish } from '../src/components/polish';
-import { colors, radius, useLayout } from '../src/theme';
-import { useInstallBarHeight } from '../src/lib/overlay';
+import { color, colors, radius, useLayout } from '../src/theme';
 import { PickupTimes } from '../src/components/PickupTimes';
 
 type PackOrder = { id: number; shopper: string; fulfillment: string; packed: boolean; items: string };
@@ -64,7 +63,6 @@ type Me = {
 export default function Dashboard() {
   const params = useLocalSearchParams<{ token?: string; guide?: string; demoStops?: string }>();
   const { desktop } = useLayout();
-  const installHeight = useInstallBarHeight();
   const [token, setToken] = useState('');
   const [draft, setDraft] = useState('');
   const [me, setMe] = useState<Me | null>(null);
@@ -281,17 +279,17 @@ export default function Dashboard() {
 
   return (
     <Shell top="bar" title="your stand">
-      <Wrap style={{ paddingTop: desktop ? 56 : installHeight ? 4 : 20, paddingBottom: 24 + (installHeight ? installHeight : 96) }}>
+      <Wrap style={{ paddingTop: desktop ? 56 : 20, paddingBottom: 24 }}>
         <View style={{ maxWidth: 420, alignSelf: 'center', width: '100%', alignItems: 'center' }}>
           {me ? (
             <>
-              <Text style={[farmName, !desktop && installHeight ? { fontSize: 22, lineHeight: 26 } : null]}>{me.farm.name.toLowerCase()}</Text>
-              <View style={{ marginTop: installHeight && !desktop ? 4 : 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: me.farm.active ? polish.sageBg : polish.sand }}>
-                <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: me.farm.active ? polish.sage : polish.ink2 }}>
+              <Text style={farmName}>{me.farm.name.toLowerCase()}</Text>
+              <View style={{ marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: me.farm.active ? color.periwinkleSoft : polish.sand }}>
+                <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: me.farm.active ? colors.navy : polish.ink2 }}>
                   {me.farm.status === 'approved' ? (me.farm.active ? 'open' : 'approved, still hidden') : 'in review'}
                 </Text>
               </View>
-              <PickupTimes farmName={me.farm.name} accountId={token} kind="farm" stops={me.farm.pickupStops} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} compact={!desktop && installHeight > 0} />
+              <PickupTimes farmName={me.farm.name} accountId={token} kind="farm" stops={me.farm.pickupStops} forceSample={typeof params.demoStops === 'string' ? params.demoStops : ''} />
               <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: polish.sand, borderRadius: 12, padding: 4, width: '100%' }}>
                 {(['orders', 'payouts', 'setup'] as const).map((item) => (
                   <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: standTab === item }} onPress={() => setStandTab(item)} style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: standTab === item ? polish.card : 'transparent' }}>
@@ -348,7 +346,7 @@ export default function Dashboard() {
                     ))}
                   </View>
                   <LabeledField label="time" value={cutoffTime(cutoff)} placeholder="6:00 pm" onChangeText={(value) => setCutoff(storeCutoff(cutoffDay(cutoff), value))} />
-                  <Text style={{ fontFamily: 'Inter', fontSize: 13, color: polish.sage, marginTop: 8 }}>shoppers will see: "{cutoff ? `order by ${cutoff}` : 'order by sun 6 pm'}"</Text>
+                  <Text style={{ fontFamily: 'Inter', fontSize: 13, color: colors.navy, marginTop: 8 }}>shoppers will see: "{cutoff ? `order by ${cutoff}` : 'order by sun 6 pm'}"</Text>
                 </View>
                 {me.products.some((product) => product.farmPickupOnly) && (handoff.home_delivery.on || handoff.host_drop.on) ? (
                   <Text style={packMeta}>raw milk stays farm pickup only even with delivery on.</Text>
@@ -365,8 +363,8 @@ export default function Dashboard() {
                 {packDays.map((day) => (
                   <View key={day.label} style={{ marginTop: 16 }}>
                     <Text style={packDay}>{day.label} · {day.bags} bag{day.bags === 1 ? '' : 's'}</Text>
-                    <View style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: day.packed === day.bags && day.bags > 0 ? polish.sageBg : polish.ink, borderRadius: 999, paddingHorizontal: 8, minHeight: 24, justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: day.packed === day.bags && day.bags > 0 ? polish.sage : '#fff' }}>{day.packed === day.bags && day.bags > 0 ? 'all packed' : `${day.packed} of ${day.bags} packed`}</Text>
+                    <View style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: day.packed === day.bags && day.bags > 0 ? color.periwinkleSoft : polish.ink, borderRadius: 999, paddingHorizontal: 8, minHeight: 24, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: '600', color: day.packed === day.bags && day.bags > 0 ? colors.navy : colors.cream }}>{day.packed === day.bags && day.bags > 0 ? 'all packed' : `${day.packed} of ${day.bags} packed`}</Text>
                     </View>
                     <ProgressBar value={day.packed} max={day.bags} />
                     {day.orders.map((order, index) => (

@@ -9,8 +9,6 @@ export const polish = {
   ink2: '#4A5568',
   ink3: '#6B7280',
   hairline: '#E3DBC8',
-  sage: '#3F6B4F',
-  sageBg: '#E4EEE6',
   clay: '#B4532A',
   clayBg: '#F7E6DC',
 };
@@ -65,7 +63,7 @@ export function ProgressBar({ value, max }: { value: number; max: number }) {
   const width = max > 0 ? Math.max(0, Math.min(1, value / max)) * 100 : 0;
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max, now: value }} style={progressTrack}>
-      <View style={{ width: `${width}%`, height: 8, backgroundColor: polish.sage, borderRadius: 999 }} />
+      <View style={{ width: `${width}%`, height: 8, backgroundColor: colors.peri, borderRadius: 999 }} />
     </View>
   );
 }

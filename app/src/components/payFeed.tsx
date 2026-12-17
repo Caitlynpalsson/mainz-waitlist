@@ -2,8 +2,6 @@ import { Text, View } from 'react-native';
 import { dollars } from '../lib/money';
 import { colors } from '../theme';
 
-const INCOMING = '#15803D';
-
 export function nextMondayLabel(): string {
   const now = new Date();
   const add = (8 - now.getUTCDay()) % 7;
@@ -128,7 +126,7 @@ const moneyText = {
   fontFamily: 'Inter' as const,
   fontSize: 15,
   fontWeight: '600' as const,
-  color: INCOMING,
+  color: colors.navy,
   fontVariant: ['tabular-nums'] as ('tabular-nums')[],
 };
 const tag = { fontFamily: 'Inter' as const, fontSize: 11, color: colors.gray, marginTop: 2 };

@@ -1,19 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { usePathname } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { setInstallBar, useOverlayOpen } from '../lib/overlay';
 import { colors } from '../theme';
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
+/** Sits at the end of the page scroll. It is in normal flow, so it cannot cover a control. */
 export function InstallPrompt() {
   const [event, setEvent] = useState<PromptEvent | null>(null);
   const [hidden, setHidden] = useState(true);
-  const covered = useOverlayOpen();
-  const path = usePathname();
-  const insets = useSafeAreaInsets();
-  const onListing = path.startsWith('/listing/');
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -31,17 +25,7 @@ export function InstallPrompt() {
   }, []);
 
   const iphone = Platform.OS === 'web' && typeof window !== 'undefined' && /iphone|ipad/i.test(window.navigator.userAgent);
-  const visible = Platform.OS === 'web' && !hidden && !covered && !onListing && (!!event || iphone);
-  const tabBar = 64 + Math.max(insets.bottom, 12);
-  useEffect(() => {
-    setInstallBar(visible);
-    return () => setInstallBar(false);
-  }, [visible]);
-
-  function measure(height: number) {
-    const next = Math.ceil(height);
-    if (next > 0) setInstallBar(true, next);
-  }
+  const visible = Platform.OS === 'web' && !hidden && (!!event || iphone);
 
   if (!visible) return null;
 
@@ -51,7 +35,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <View accessibilityRole="summary" accessibilityLabel="add the main course to your home screen" onLayout={(event) => measure(event.nativeEvent.layout.height)} style={[bar, { bottom: tabBar + 12 }]}>
+    <View accessibilityRole="summary" accessibilityLabel="add the main course to your home screen" style={bar}>
       <Text style={copy}>add the main course to your home screen.</Text>
       {event ? (
         <Pressable accessibilityRole="button" accessibilityLabel="add to home screen" onPress={() => { void event.prompt().then(dismiss); }} style={button}>
@@ -65,7 +49,7 @@ export function InstallPrompt() {
   );
 }
 
-const bar = { position: 'fixed' as 'absolute', left: 24, right: 24, zIndex: 20, backgroundColor: colors.cream, borderRadius: 16, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, flexWrap: 'wrap' as const };
+const bar = { marginTop: 28, marginHorizontal: 16, alignSelf: 'stretch' as const, backgroundColor: colors.cream, borderRadius: 16, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, flexWrap: 'wrap' as const };
 const copy = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, flexGrow: 1 };
 const hint = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.gray };
 const button = { backgroundColor: colors.navy, borderRadius: 999, minHeight: 44, minWidth: 44, paddingHorizontal: 14, justifyContent: 'center' as const, alignItems: 'center' as const };

@@ -3,7 +3,6 @@ import { useFonts } from 'expo-font';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { InstallPrompt } from '../src/components/InstallPrompt';
 import { SiteExtras } from '../src/components/SiteExtras';
 import { LocationSheet } from '../src/components/LocationSheet';
 import { bootNative } from '../src/lib/nativeShell';
@@ -47,7 +46,6 @@ export default function RootLayout() {
           <RouteTitle />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#ffffff' } }} />
           <LocationSheet />
-          <InstallPrompt />
           <SiteExtras />
         </PlaceProvider>
       </StoreProvider>
