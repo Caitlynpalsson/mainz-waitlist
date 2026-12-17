@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from './logo';
 import { FoodImage, Grid } from './ui';
+import { setBottomBar } from '../lib/overlay';
 import { colors } from '../theme';
 import { dollars } from '../lib/money';
 import { listingPhotoIsStock } from '../../../api/src/listing';
@@ -75,9 +76,14 @@ export function SetupTaskFrame({
   hideDone?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (pinDone && !hideDone) return () => setBottomBar('done', 0);
+    setBottomBar('done', 0);
+    return undefined;
+  }, [pinDone, hideDone]);
   const done = hideDone ? null : <SetupButton label="Done" onPress={onDone} style={pinDone ? { marginTop: 0 } : null} />;
   const pinned = pinDone && done ? (
-    <View style={[pinBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <View onLayout={(event) => setBottomBar('done', event.nativeEvent.layout.height)} style={[pinBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       {done}
     </View>
   ) : null;

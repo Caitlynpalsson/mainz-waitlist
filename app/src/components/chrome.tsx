@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useInstallBarHeight } from '../lib/overlay';
+import { setBottomBar, useBottomBarHeight, useInstallBarHeight } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 import { usePlace } from '../lib/place';
 import { useStore } from '../lib/store';
@@ -55,8 +55,13 @@ export function Shell({
   const insets = useSafeAreaInsets();
   const tabs = !desktop && showTabs && !!tab;
   const tabBarHeight = tabs ? 64 + Math.max(insets.bottom, 12) : 0;
-  const dockSpace = !desktop && dock ? 92 : 0;
-  const bottomPad = (tabBarHeight ? tabBarHeight + 12 : 32 + insets.bottom) + (dock ? dockSpace + 12 : 0);
+  const bottomBars = useBottomBarHeight();
+  const bottomPad = (tabBarHeight ? tabBarHeight + 12 : 32 + insets.bottom) + bottomBars;
+  useEffect(() => {
+    if (dock) return undefined;
+    setBottomBar('dock', 0);
+    return undefined;
+  }, [dock]);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -93,7 +98,9 @@ export function Shell({
         <InstallPrompt />
       </ScrollView>
       {!desktop && dock ? (
-        <View style={{
+        <View
+          onLayout={(event) => setBottomBar('dock', event.nativeEvent.layout.height)}
+          style={{
           position: 'absolute',
           left: 0,
           right: 0,

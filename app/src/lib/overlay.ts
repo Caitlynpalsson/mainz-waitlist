@@ -3,6 +3,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 let overlays = 0;
 let installBar = false;
 let installBarHeight = 0;
+let bottomSum = 0;
+const bottomBars = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -49,4 +51,22 @@ export function useInstallBar(): boolean {
 
 export function useInstallBarHeight(): number {
   return useSyncExternalStore(subscribe, () => installBarHeight, () => 0);
+}
+
+/** Fixed bottom bars (done, pay, setup chip) report their height so the scroll prompt can sit above them. */
+export function setBottomBar(id: string, height: number) {
+  const next = Math.max(0, Math.ceil(height));
+  const prev = bottomBars.get(id) || 0;
+  if (prev === next) return;
+  if (next === 0) bottomBars.delete(id);
+  else bottomBars.set(id, next);
+  let sum = 0;
+  bottomBars.forEach((value) => { sum += value; });
+  if (sum === bottomSum) return;
+  bottomSum = sum;
+  emit();
+}
+
+export function useBottomBarHeight(): number {
+  return useSyncExternalStore(subscribe, () => bottomSum, () => 0);
 }

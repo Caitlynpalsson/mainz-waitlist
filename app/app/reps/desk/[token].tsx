@@ -192,7 +192,7 @@ export default function RepDesk() {
           }}
         />
       ) : null}
-      <Pressable accessibilityRole="link" accessibilityLabel={`text us at ${ONBOARDING_TEXT_US}`} onPress={() => Linking.openURL(ONBOARDING_SMS).catch(() => undefined)} style={sticky}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`text us at ${ONBOARDING_TEXT_US}`} onPress={() => Linking.openURL(ONBOARDING_SMS).catch(() => undefined)} style={textUs}>
         <Text style={linkText}>text us {ONBOARDING_TEXT_US}</Text>
       </Pressable>
     </Shell>
@@ -304,7 +304,7 @@ const tile = { width: 140, padding: 12, borderRadius: 16, backgroundColor: color
 const chipRow = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: 8, marginTop: 16 };
 const chip = { fontFamily: 'Inter' as const, fontSize: 13, color: colors.navy, backgroundColor: colors.cream, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, overflow: 'hidden' as const };
 const toast = { fontFamily: 'Inter' as const, fontSize: 14, color: colors.navy, textAlign: 'center' as const, marginTop: 16 };
-const sticky = { position: 'absolute' as const, left: 0, right: 0, bottom: 12, alignItems: 'center' as const };
+const textUs = { marginTop: 28, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const };
 const name = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const };
 const card = { marginTop: 18, padding: 18, borderRadius: 18, backgroundColor: colors.cream };
 const linkText = { fontFamily: 'Inter' as const, fontSize: 15, color: colors.navy, textAlign: 'center' as const, marginTop: 14, textDecorationLine: 'underline' as const };

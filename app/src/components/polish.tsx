@@ -1,5 +1,5 @@
 import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors } from '../theme';
+import { color, colors } from '../theme';
 
 export const polish = {
   linen: '#F6F1E6',
@@ -89,4 +89,4 @@ const fieldInput = {
   color: polish.ink,
 };
 const helperText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, color: polish.ink2, marginTop: 8 };
-const progressTrack = { height: 8, borderRadius: 999, backgroundColor: polish.hairline, overflow: 'hidden' as const, marginTop: 12 };
+const progressTrack = { alignSelf: 'stretch' as const, width: '100%' as const, height: 8, borderRadius: 999, backgroundColor: color.periwinkleSoft, overflow: 'hidden' as const, marginTop: 12 };

@@ -22,7 +22,7 @@ import {
   type SetupLook,
 } from '../../../api/src/guide';
 import { LetterLook, OfficialLook, PageLook } from './setupLooks';
-import { useInstallBar, useInstallBarHeight, useOverlay } from '../lib/overlay';
+import { setBottomBar, useInstallBar, useInstallBarHeight, useOverlay } from '../lib/overlay';
 import { colors, useLayout } from '../theme';
 
 export function SetupGuide({
@@ -94,6 +94,13 @@ export function SetupGuide({
     if (controlled) onOpenedChange?.(false);
     else setOpen(false);
   }
+
+  useEffect(() => () => setBottomBar('guide', 0), []);
+  useEffect(() => {
+    if (look === 'sheet' && !controlled && !shown) return undefined;
+    setBottomBar('guide', 0);
+    return undefined;
+  }, [look, controlled, shown]);
 
   useEffect(() => {
     if (!shown || Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
@@ -277,6 +284,7 @@ export function SetupGuide({
           accessibilityLabel={state.dismissed ? 'show setup helper' : `setup helper, ${view.doneCount} of ${view.total}`}
           accessibilityState={{ expanded: false }}
           onPress={() => { save({ ...state, dismissed: false }); setOpen(true); }}
+          onLayout={(event) => setBottomBar('guide', event.nativeEvent.layout.height + bottom)}
           style={{
             position: pin,
             right: 16,
