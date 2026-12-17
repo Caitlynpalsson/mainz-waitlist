@@ -11,7 +11,7 @@ import { usePreviewBag } from '../../../src/lib/previewBag';
 import { colors, useLayout } from '../../../src/theme';
 import { PREVIEW_PAY_LINE } from '../../../../api/src/listing';
 import { digitsZip, pickupChoiceLabel, showDeliveryFee, shownCheckoutTotals, type PickupOption } from '../../../../api/src/fulfillment';
-import { notedPickup } from '../../../src/lib/pickupTimesDemo';
+import { notedPickup, withLocalSpots } from '../../../src/lib/pickupTimesDemo';
 import { usePlace } from '../../../src/lib/place';
 
 type Quote = {
@@ -65,7 +65,7 @@ export default function PreviewBag() {
   const routeMatched = !!quote?.route?.matched;
   const delivering = showDeliveryFee(bag.fulfillment, routeMatched);
   const money = shownCheckoutTotals(quoted, delivering);
-  const options = asPickupOptions(quote?.groups?.[0]?.pickupOptions || []);
+  const options = withLocalSpots('', token || '', asPickupOptions(quote?.groups?.[0]?.pickupOptions || []));
   const selected = options.find((option) => pickupChoiceLabel(option) === bag.windowLabel);
   const slots = quote?.route?.matched ? quote.route.slots || [] : [];
 

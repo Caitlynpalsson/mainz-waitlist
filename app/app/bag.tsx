@@ -9,7 +9,7 @@ import { api } from '../src/lib/api';
 import { dollars } from '../src/lib/money';
 import { priceGroups, type Fulfillment } from '../src/lib/orderMath';
 import { digitsZip, pickupChoiceLabel, plainTimeCopy, shortTown, shownCheckoutTotals, shownWhen } from '../../api/src/fulfillment';
-import { confirmFor, flagUnconfirmedPickup, notedPickup } from '../src/lib/pickupTimesDemo';
+import { confirmFor, flagUnconfirmedPickup, hasLocalSpots, notedPickup, withLocalSpots } from '../src/lib/pickupTimesDemo';
 import { withoutRepeatedSentences } from '../../api/src/handoff';
 import { formatFulfillment } from '../../api/src/schedule';
 import { useStore, type CartLine, type FarmChoice } from '../src/lib/store';
@@ -84,7 +84,11 @@ export default function Bag() {
     };
   }, [signature]);
 
-  const hasOwnPickup = !!quote?.groups?.some((group) => (group.pickupOptions || []).length);
+  const localFarm = groups.find((group) => hasLocalSpots(group.farmName));
+  const apiQuoted = quote?.groups?.find((group) => (group.pickupOptions || []).length);
+  const ownFarm = localFarm || groups.find((group) => apiQuoted && group.farmId === apiQuoted.farmId);
+  const ownOptions = withLocalSpots(ownFarm?.farmName || '', '', asPickupOptions((quote?.groups?.find((item) => ownFarm && item.farmId === ownFarm.farmId)?.pickupOptions) || apiQuoted?.pickupOptions || []));
+  const hasOwnPickup = ownOptions.length > 0;
   const routeMatched = !!quote?.route?.matched;
   const askedDelivery = groups.some((group) => group.choice.fulfillment === 'delivery');
   const delivering = askedDelivery && routeMatched && (!hasOwnPickup || choseDelivery);
@@ -94,10 +98,10 @@ export default function Bag() {
   const shown = shownCheckoutTotals(money, delivering);
   useEffect(() => {
     if (choseDelivery || appliedPickupDefault.current) return;
-    if (!quote?.groups?.some((group) => (group.pickupOptions || []).length)) return;
+    if (!hasOwnPickup) return;
     appliedPickupDefault.current = true;
     store.setAllFulfillment('pickup');
-  }, [quote]);
+  }, [quote, hasOwnPickup]);
   useEffect(() => {
     if (!quote?.route || quote.route.matched) return;
     if (!groups.some((group) => group.choice.fulfillment === 'delivery')) return;
@@ -137,8 +141,9 @@ export default function Bag() {
       platformFeeCents: shown.platformFeeCents,
       summary: groups.map((group) => {
         const quoted = quote?.groups?.find((item) => item.farmId === group.farmId);
-        const when = groupWhen(group.farmName, group.choice.fulfillment, group.choice.windowLabel, quoted?.pickupOptions, quoted?.cutoff, quote?.route);
-        const selected = asPickupOptions(quoted?.pickupOptions || []).find((option) => pickupChoiceLabel(option) === group.choice.windowLabel);
+        const spots = withLocalSpots(group.farmName, '', asPickupOptions(quoted?.pickupOptions || []));
+        const when = groupWhen(group.farmName, group.choice.fulfillment, group.choice.windowLabel, spots, quoted?.cutoff, quote?.route);
+        const selected = spots.find((option) => pickupChoiceLabel(option) === group.choice.windowLabel);
         if (group.choice.fulfillment !== 'delivery' && selected && !(confirmFor(group.farmName, selected)?.confirmed && (confirmFor(group.farmName, selected)?.time || '').trim())) {
           flagUnconfirmedPickup(selected.name.toLowerCase(), shortTown(selected.address));
         }
@@ -156,8 +161,6 @@ export default function Bag() {
     router.push('/checkout');
   }
 
-  const ownOptions = asPickupOptions(quote?.groups.find((group) => (group.pickupOptions || []).length)?.pickupOptions || []);
-  const ownFarm = groups.find((group) => quote?.groups?.some((item) => item.farmId === group.farmId && (item.pickupOptions || []).length));
   const summary = (
     <View style={desktop ? card : undefined}>
       {hasOwnPickup && ownFarm ? (
@@ -373,7 +376,7 @@ function groupWhen(
   route?: { matched?: boolean; line?: string; slots?: { label: string }[] } | null,
 ): string {
   if (fulfillment !== 'delivery') {
-    const selected = asPickupOptions(options || []).find((option) => pickupChoiceLabel(option) === windowLabel);
+    const selected = withLocalSpots(farmName, '', asPickupOptions(options || [])).find((option) => pickupChoiceLabel(option) === windowLabel);
     if (selected) return notedPickup(farmName, selected);
   }
   return scheduleLine(fulfillment, windowLabel, cutoff, route);

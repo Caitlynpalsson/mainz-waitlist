@@ -485,6 +485,95 @@ export function orderNeedsPickupTime(options: PickupOption[], windowLabel: strin
   return !(row?.confirmed && plainTimeCopy(row.time));
 }
 
+/** What the add-a-spot form collects. It becomes one fulfillment stop. */
+export type PickupSpotInput = {
+  name: string;
+  city: string;
+  address: string;
+  days: string[];
+  start: string;
+  end: string;
+  cutoffDay: string;
+  cutoffTime: string;
+  note: string;
+};
+
+export type BuiltPickupStop = {
+  option: PickupOption;
+  note: string;
+};
+
+export function emptyPickupSpot(): PickupSpotInput {
+  return { name: '', city: '', address: '', days: [], start: '', end: '', cutoffDay: '', cutoffTime: '', note: '' };
+}
+
+/** One fulfillment stop: name, address with city, weekday schedule, one window, cutoff, optional shopper note. */
+export function buildPickupStop(input: PickupSpotInput): BuiltPickupStop {
+  const name = plainTimeCopy(input.name);
+  const city = plainTimeCopy(input.city);
+  const street = plainTimeCopy(input.address);
+  const address = [street, city].filter(Boolean).join(', ');
+  const days: string[] = [];
+  for (const raw of input.days) {
+    const day = daysInSchedule(raw)[0];
+    if (day && !days.includes(day)) days.push(day);
+  }
+  const start = plainTimeCopy(input.start);
+  const end = plainTimeCopy(input.end);
+  const window = end ? [start, end].filter(Boolean).join('-') : start;
+  const cutoffDay = daysInSchedule(input.cutoffDay)[0] || '';
+  const cutoffTime = plainTimeCopy(input.cutoffTime);
+  const cutoffCore = [cutoffDay, cutoffTime].filter(Boolean).join(' ');
+  const cutoff = cutoffCore ? (cutoffCore.startsWith('order by') ? cutoffCore : `order by ${cutoffCore}`) : '';
+  return {
+    option: {
+      name,
+      address,
+      zip: digitsZip(address),
+      lat: null,
+      lng: null,
+      schedule: days.join(', '),
+      windows: window ? [window] : [],
+      cutoff,
+      feeCents: 0,
+      minimumCents: null,
+    },
+    note: plainTimeCopy(input.note),
+  };
+}
+
+/** Fill the form from a stop already on the list. */
+export function inputFromOption(option: PickupOption, note = ''): PickupSpotInput {
+  const parts = option.address.split(',').map((part) => part.trim()).filter(Boolean);
+  let street = option.address;
+  if (parts.length >= 3) street = parts.slice(0, -2).join(', ');
+  else if (parts.length === 2) street = parts[0];
+  const windowText = option.windows.length > 1 ? option.windows.join(', ') : (option.windows[0] || '');
+  const split = splitWindow(windowText);
+  const cutoff = plainTimeCopy(option.cutoff).replace(/^order by\s+/, '');
+  const cutoffDay = daysInSchedule(cutoff)[0] || '';
+  const cutoffTime = cutoffDay ? cutoff.replace(new RegExp(`\\b${cutoffDay}\\b`), '').replace(/\s+/g, ' ').trim() : cutoff;
+  return {
+    name: plainTimeCopy(option.name),
+    city: shortTown(option.address),
+    address: plainTimeCopy(street),
+    days: daysInSchedule(option.schedule),
+    start: split.start,
+    end: split.end,
+    cutoffDay,
+    cutoffTime,
+    note: plainTimeCopy(note),
+  };
+}
+
+function splitWindow(raw: string): { start: string; end: string } {
+  const text = plainTimeCopy(raw);
+  if (!text || text.includes(',')) return { start: text, end: '' };
+  const at = text.search(/-(?=\d)/);
+  if (at < 0) return { start: text, end: '' };
+  return { start: text.slice(0, at).trim(), end: text.slice(at + 1).trim() };
+}
+
 export function pickupStopView(option: PickupOption) {
   const prefill = prefillPickupTime(option);
   return {
