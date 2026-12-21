@@ -12,8 +12,8 @@ import {
   cannedAnswerer,
   guideStorageKey,
   guideView,
+  completeFarmStep,
   markGuideStep,
-  pageGuideNext,
   readGuideState,
   type GuideAnswerer,
   type GuideAudience,
@@ -40,6 +40,8 @@ export function SetupGuide({
   heroPhoto,
   heroName,
   notice,
+  finishStep,
+  finishNonce = 0,
 }: {
   audience: GuideAudience;
   accountId: string;
@@ -59,6 +61,9 @@ export function SetupGuide({
   heroName?: string;
   /** Short status, such as Saved, shown on the tile page. */
   notice?: string;
+  /** Step the farmer just finished. Bump finishNonce so the helper checks it off. */
+  finishStep?: string | null;
+  finishNonce?: number;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useLayout();
@@ -116,6 +121,16 @@ export function SetupGuide({
     AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => undefined);
   }
 
+  useEffect(() => {
+    if (!finishNonce || !finishStep) return;
+    setState((current) => {
+      if (!current) return current;
+      const next = completeFarmStep(current, finishStep, audience);
+      AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
+  }, [finishNonce, finishStep, audience, key]);
+
   if (!state) return null;
   const pageFacts = look === 'page' && audience === 'farm'
     ? { profile: false, products: false, photos: false, bank: false, approval: false }
@@ -149,8 +164,8 @@ export function SetupGuide({
   function goNext() {
     if (!state) return;
     if (look === 'page') {
-      const advanced = pageGuideNext(view.steps.map((step) => step.id), view.current.id, state.done);
-      save({ ...state, done: advanced.done, stepId: advanced.stepId, dismissed: false });
+      const advanced = completeFarmStep(state, view.current.id, audience);
+      save(advanced);
       const href = hrefFor?.(advanced.stepId);
       const guide = href ? new URL(href, 'https://themaincoursemarket.com').searchParams.get('guide') : null;
       if (guide) router.setParams({ guide });

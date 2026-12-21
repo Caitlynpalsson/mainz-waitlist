@@ -87,6 +87,8 @@ export default function ListingApproval() {
   const [bankReady, setBankReady] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [setupFocus, setSetupFocus] = useState<string | null>(null);
+  const [finishStep, setFinishStep] = useState<string | null>(null);
+  const [finishNonce, setFinishNonce] = useState(0);
   const [photoDrafts, setPhotoDrafts] = useState<Record<string, string>>({});
   const [photoNote, setPhotoNote] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
@@ -121,8 +123,14 @@ export default function ListingApproval() {
     setFilling(false);
   }
 
+  function markStepDone(stepId: string) {
+    setFinishStep(stepId);
+    setFinishNonce((value) => value + 1);
+  }
+
   function finishTask() {
-    setSavedNote('Saved');
+    if (setupFocus) markStepDone(setupFocus);
+    setSavedNote('saved');
     backToSetup();
   }
 
@@ -344,8 +352,13 @@ export default function ListingApproval() {
     setFormError('');
     try {
       const status = await api<{ connected: boolean }>(`/api/listings/${token}/connect-status`);
-      if (status.connected) setBankReady(true);
-      else setFormError('stripe has not finished the bank step yet.');
+      if (status.connected) {
+        setBankReady(true);
+        if (setupFocus === 'bank') {
+          markStepDone('bank');
+          backToSetup();
+        }
+      } else setFormError('stripe has not finished the bank step yet.');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'try again.');
     } finally {
@@ -394,6 +407,8 @@ export default function ListingApproval() {
       heroPhoto={hero.photo}
       heroName={hero.name}
       notice={savedNote}
+      finishStep={finishStep}
+      finishNonce={finishNonce}
       opened={guideOpen}
       onOpenedChange={setGuide}
       facts={farmGuideFacts({
@@ -439,7 +454,14 @@ export default function ListingApproval() {
             preview={!!previewing}
             busy={busy}
             error={formError}
-            onBack={() => fromTiles ? backToSetup() : setStep(prevOnboardingStep(step))}
+            onBack={() => {
+              if (!fromTiles) {
+                setStep(prevOnboardingStep(step));
+                return;
+              }
+              if (bankReady || data?.onboarding?.payoutConnected || data?.onboarding?.payPref === 'check') markStepDone('bank');
+              backToSetup();
+            }}
             onSeePage={() => fromTiles ? backToSetup() : setStep(null)}
             photo={data?.profilePhoto}
             onNext={(patch) => {
@@ -452,7 +474,7 @@ export default function ListingApproval() {
             fromSetup={fromTiles}
             backLabel={fromTiles ? 'Back to setup' : undefined}
             onPreferCheck={() => {
-              void move(null, { payPref: 'check', payoutConnected: false }).then((ok) => { if (ok) backToSetup(); });
+              void move(null, { payPref: 'check', payoutConnected: false }).then((ok) => { if (ok) { markStepDone('bank'); backToSetup(); } });
             }}
           />
         ) : null}
@@ -607,8 +629,10 @@ export default function ListingApproval() {
         {!step && preview && data && approvalTask ? (
           <SetupTaskFrame title={APPROVAL_TASK_TITLE} subtitle={APPROVAL_TASK_LINE} onBack={backToSetup} onDone={finishTask} />
         ) : null}
-        {!step && preview && data && !photoTask && !approvalTask && showPageSetup ? (
-          <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>{guideNode}</View>
+        {guideOpen && data && !denied && !approved ? (
+          <View style={showPageSetup ? { width: '100%', maxWidth: 480, alignSelf: 'center' } : { height: 0, overflow: 'hidden' }} pointerEvents={showPageSetup ? 'auto' : 'none'}>
+            {guideNode}
+          </View>
         ) : null}
         {!step && preview && data && !photoTask && !approvalTask && !showPageSetup ? (
           <>

@@ -51,10 +51,18 @@ export function setupStepLabel(doneCount: number, total: number, complete: boole
 
 /** Next on the tile page only marks the step done. It does not open a sub-screen. */
 export function pageGuideNext(stepIds: string[], stepId: string, done: string[]): { done: string[]; stepId: string; leaveTiles: false } {
-  const index = stepIds.indexOf(stepId);
   const nextDone = done.includes(stepId) ? done.slice() : [...done, stepId];
-  const following = index >= 0 ? stepIds[index + 1] : undefined;
+  const following = stepIds.find((id) => !nextDone.includes(id));
   return { done: nextDone, stepId: following || stepId, leaveTiles: false };
+}
+
+/** Done on a setup step checks it off and points at the next unfinished step. */
+export function completeFarmStep(state: GuideState, stepId: string, audience: GuideAudience = 'farm'): GuideState {
+  const ids = stepsFor(audience).map((step) => step.id);
+  if (!ids.includes(stepId)) return state;
+  const done = state.done.includes(stepId) ? state.done.slice() : [...state.done, stepId];
+  const next = ids.find((id) => !done.includes(id)) || stepId;
+  return { dismissed: false, stepId: next, done };
 }
 
 export function letterNote(farmName: string): string {
@@ -181,11 +189,8 @@ export function guideView(audience: GuideAudience, facts: GuideFacts, state: Gui
   total: number;
   complete: boolean;
 } {
-  let earlierOpen = false;
   const steps = stepsFor(audience).map((step) => {
-    const finished = !!(facts as Record<string, boolean>)[step.id] || state.done.includes(step.id);
-    const done = finished && !earlierOpen;
-    if (!finished) earlierOpen = true;
+    const done = !!(facts as Record<string, boolean>)[step.id] || state.done.includes(step.id);
     return { ...step, done };
   });
   const current = steps.find((step) => !step.done) || steps[steps.length - 1];

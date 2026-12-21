@@ -38,6 +38,7 @@ import {
   SHOPPER_PREVIEW_HEADING,
   farmHeroPhoto,
   letterNote,
+  completeFarmStep,
   pageGuideNext,
   setupStepLabel,
   searchFaqs,
@@ -61,18 +62,18 @@ test('the helper walks one farm step at a time and remembers a rep tap', () => {
   const state = readGuideState(null, 'farm');
   const view = guideView('farm', facts, state);
   assert.equal(view.current.id, 'products');
-  assert.equal(view.doneCount, 1);
-  assert.equal(view.steps.find((step) => step.id === 'photos')?.done, false);
+  assert.equal(view.doneCount, 2);
+  assert.equal(view.steps.find((step) => step.id === 'photos')?.done, true);
   assert.equal(view.total, FARM_STEPS.length);
   assert.deepEqual(FARM_STEPS.map((step) => step.id), ['profile', 'products', 'photos', 'bank', 'approval']);
   const saved = readGuideState(JSON.stringify({ stepId: 'photos', done: ['photos'], dismissed: true }), 'farm');
   assert.equal(saved.stepId, 'photos');
   const later = guideView('farm', { ...facts, products: true, approval: true }, saved);
   assert.equal(later.current.id, 'bank');
-  assert.equal(later.steps.find((step) => step.id === 'approval')?.done, false);
+  assert.equal(later.steps.find((step) => step.id === 'approval')?.done, true);
   const rep = guideView('rep', repGuideFacts({ farms: 0, shoppers: 1 }), markGuideStep(readGuideState(null, 'rep'), 'share', 'rep'));
   assert.equal(rep.steps.find((step) => step.id === 'share')?.done, true);
-  assert.equal(rep.steps.find((step) => step.id === 'shoppers')?.done, false);
+  assert.equal(rep.steps.find((step) => step.id === 'shoppers')?.done, true);
   assert.equal(rep.current.id, 'qr');
   assert.equal(REP_STEPS.length, 4);
 });
@@ -141,6 +142,27 @@ test('the farm setup defaults to the tile page and the old sheet stays optional'
   assert.equal(/caty/i.test(farmCopy), false);
   assert.equal(farmCopy.includes('\u2014'), false);
   assert.equal(/goes live/i.test(farmCopy), false);
+});
+
+test('done on a setup step checks it off, and the next unfinished step opens', () => {
+  const pageFacts = { profile: false, products: false, photos: false, bank: false, approval: false };
+  const start = readGuideState(null, 'farm');
+  const afterProfile = completeFarmStep(start, 'profile');
+  const profileDone = guideView('farm', pageFacts, afterProfile);
+  assert.equal(profileDone.steps.find((step) => step.id === 'profile')?.done, true);
+  assert.equal(profileDone.current.id, 'products');
+  assert.equal(profileDone.complete, false);
+  const productsOnly = guideView('farm', pageFacts, completeFarmStep(start, 'products'));
+  assert.equal(productsOnly.steps.find((step) => step.id === 'products')?.done, true);
+  assert.equal(productsOnly.current.id, 'profile');
+  let state = afterProfile;
+  for (const id of ['products', 'photos', 'bank', 'approval']) state = completeFarmStep(state, id);
+  const finished = guideView('farm', pageFacts, state);
+  assert.equal(finished.complete, true);
+  assert.equal(finished.doneCount, 5);
+  const stored = readGuideState(JSON.stringify(afterProfile), 'farm');
+  assert.deepEqual(stored.done, ['profile']);
+  assert.equal(stored.stepId, 'products');
 });
 
 test('next on the tile page stays on the tiles and a missing portrait uses the field', () => {
