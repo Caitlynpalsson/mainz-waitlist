@@ -41,6 +41,9 @@ export function farmHeroPhoto(profile?: string | null): string {
 
 export const SETUP_PAY_TITLE = 'How do you want to get paid?';
 export const SETUP_PAY_SECURE = 'Secured by Stripe.';
+export const LOOKS_RIGHT = 'looks right';
+export const MAKE_EDITS = 'no, make edits';
+export const SKIP_FOR_NOW = 'skip for now';
 
 /** "Step 3 of 5" is the step the farm is on, not how many are already checked. */
 export function setupStepLabel(doneCount: number, total: number, complete: boolean): string {
@@ -113,6 +116,59 @@ export type RepGuideFacts = {
 };
 
 export type GuideFacts = FarmGuideFacts | RepGuideFacts;
+
+export type FarmStepPreview = { prefilled: boolean; lines: string[] };
+
+export type FarmDraftPreview = {
+  name?: string;
+  town?: string;
+  story?: string;
+  products?: { name: string; unit: string; priceCents: number; photoKey?: string }[];
+  photoCount?: number;
+  bankConnected?: boolean;
+  payByCheck?: boolean;
+};
+
+/** Scraped or saved draft info the farmer can confirm. Approval is never treated as prefilled. */
+export function farmStepPreview(stepId: string, draft: FarmDraftPreview): FarmStepPreview {
+  const name = (draft.name || '').trim();
+  const town = (draft.town || '').trim();
+  const story = (draft.story || '').replace(/\s+/g, ' ').trim();
+  if (stepId === 'profile') {
+    const lines = [name, town, story].filter((line) => line.length > 0);
+    return { prefilled: name.length > 1 && town.length > 1, lines };
+  }
+  if (stepId === 'products') {
+    const priced = (draft.products || []).filter((product) => product.priceCents > 0 && product.name.trim());
+    const lines = priced.slice(0, 5).map((product) => {
+      const label = product.name.trim();
+      const price = product.priceCents % 100 === 0 ? `$${product.priceCents / 100}` : `$${(product.priceCents / 100).toFixed(2)}`;
+      return `${label}, ${price} / ${product.unit}`;
+    });
+    if (priced.length > 5) lines.push(`and ${priced.length - 5} more`);
+    return { prefilled: priced.length > 0, lines };
+  }
+  if (stepId === 'photos') {
+    const count = draft.photoCount ?? (draft.products || []).filter((product) => {
+      const photo = (product.photoKey || '').trim();
+      return photo.length > 0 && photo !== 'placeholder';
+    }).length;
+    return { prefilled: count > 0, lines: count > 0 ? [`${count} product photo${count === 1 ? '' : 's'} already on the page`] : [] };
+  }
+  if (stepId === 'bank') {
+    if (draft.payByCheck) return { prefilled: true, lines: ['paid by check'] };
+    if (draft.bankConnected) return { prefilled: true, lines: ['bank connected'] };
+    return { prefilled: false, lines: [] };
+  }
+  return { prefilled: false, lines: [] };
+}
+
+export function guideResetRequested(...values: unknown[]): boolean {
+  return values.some((value) => {
+    const raw = Array.isArray(value) ? value[0] : value;
+    return raw === '1' || raw === 'true';
+  });
+}
 
 export function farmGuideFacts(input: {
   name?: string;

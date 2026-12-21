@@ -34,12 +34,14 @@ export function SetupButton({
   onPress,
   tone = 'primary',
   disabled = false,
+  compact = false,
   style,
 }: {
   label: string;
   onPress: () => void;
   tone?: 'primary' | 'secondary';
   disabled?: boolean;
+  compact?: boolean;
   style?: object | null;
 }) {
   useKeyboardFocusRing();
@@ -50,9 +52,9 @@ export function SetupButton({
       disabled={disabled}
       onPress={onPress}
       {...keyboardFocus}
-      style={[tone === 'primary' ? doneBtn : secondaryBtn, style, disabled ? { opacity: 0.45 } : null]}
+      style={[tone === 'primary' ? doneBtn : secondaryBtn, compact ? compactBtn : null, style, disabled ? { opacity: 0.45 } : null]}
     >
-      <Text style={tone === 'primary' ? doneText : secondaryText}>{label}</Text>
+      <Text style={[tone === 'primary' ? doneText : secondaryText, compact ? compactText : null]}>{label}</Text>
     </Pressable>
   );
 }
@@ -63,7 +65,7 @@ export function SetupTaskFrame({
   onBack,
   onDone,
   children,
-  pinDone = false,
+  pinDone = true,
   hideDone = false,
 }: {
   title: string;
@@ -71,33 +73,37 @@ export function SetupTaskFrame({
   onBack: () => void;
   onDone: () => void;
   children?: ReactNode;
-  /** Keep Done on screen while the list scrolls. */
+  /** Keep done on screen while the list scrolls. */
   pinDone?: boolean;
   hideDone?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const pinnedDone = pinDone && !hideDone;
   useEffect(() => {
-    if (pinDone && !hideDone) return () => setBottomBar('done', 0);
+    if (pinnedDone) return () => setBottomBar('done', 0);
     setBottomBar('done', 0);
     return undefined;
-  }, [pinDone, hideDone]);
-  const done = hideDone ? null : <SetupButton label="Done" onPress={onDone} style={pinDone ? { marginTop: 0 } : null} />;
-  const pinned = pinDone && done ? (
+  }, [pinnedDone]);
+  const done = hideDone ? null : <SetupButton compact label="done" onPress={onDone} style={{ marginTop: 0 }} />;
+  const pinned = pinnedDone && done ? (
     <View onLayout={(event) => setBottomBar('done', event.nativeEvent.layout.height)} style={[pinBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      {done}
+      <View style={pinInner}>{done}</View>
     </View>
   ) : null;
   const hosted = pinned && Platform.OS === 'web' && typeof document !== 'undefined' ? createPortal(pinned, document.body) : pinned;
   return (
-    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white, paddingBottom: pinDone ? 24 + 48 + Math.max(insets.bottom, 12) + 16 : 0 }}>
+    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: colors.white, paddingBottom: pinnedDone ? 24 + 45 + Math.max(insets.bottom, 12) + 16 : 0 }}>
       <View style={bar}>
         <Logo size={16} onPress={false} />
-        <BackToSetup onPress={onBack} />
+        <View style={barActions}>
+          {hideDone ? null : <SetupButton compact label="done" onPress={onDone} style={headerDone} />}
+          <BackToSetup onPress={onBack} />
+        </View>
       </View>
       <Text style={titleStyle}>{title}</Text>
       <Text style={subStyle}>{subtitle}</Text>
       {children}
-      {pinDone ? hosted : done}
+      {pinnedDone ? hosted : done}
     </View>
   );
 }
@@ -194,12 +200,16 @@ function sentenceName(name: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-const bar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
+const bar = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: 8 };
+const barActions = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, flexShrink: 1 };
+const headerDone = { marginTop: 0, paddingHorizontal: 16, minWidth: 76 };
 const backBtn = { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: colors.white, paddingHorizontal: 12, alignItems: 'center' as const, justifyContent: 'center' as const };
 const backText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '600' as const, color: colors.navy };
 const titleStyle = { fontFamily: 'Inter' as const, fontSize: 28, lineHeight: 34, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 28, textTransform: 'lowercase' as const };
 const subStyle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, textAlign: 'center' as const, marginTop: 8, textTransform: 'lowercase' as const };
 const doneBtn = { marginTop: 28, minHeight: 48, borderRadius: 999, backgroundColor: colors.navy, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
+const compactBtn = { minHeight: 45, marginTop: 0 };
+const compactText = { fontSize: 15, lineHeight: 20 };
 const pinBar = {
   position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute',
   left: 0,
@@ -210,8 +220,9 @@ const pinBar = {
   borderTopWidth: 1,
   borderTopColor: colors.hair,
   paddingHorizontal: 20,
-  paddingTop: 12,
+  paddingTop: 10,
 };
+const pinInner = { width: '100%' as const, maxWidth: 360, alignSelf: 'center' as const };
 const doneText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.white, textTransform: 'lowercase' as const };
 const secondaryBtn = { marginTop: 8, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.navy, backgroundColor: colors.white, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
 const secondaryText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy, textTransform: 'lowercase' as const };

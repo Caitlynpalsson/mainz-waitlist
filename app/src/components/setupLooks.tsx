@@ -2,12 +2,16 @@ import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   GUIDE_SMS,
+  LOOKS_RIGHT,
+  MAKE_EDITS,
   OFFICIAL_TRUST,
   SETUP_DONE_LINE,
   SETUP_HELP_LABEL,
   SETUP_PAGE_SUBTITLE,
+  SKIP_FOR_NOW,
   letterNote,
   setupStepLabel,
+  type FarmStepPreview,
   type GuideFaq,
   type GuideViewStep,
 } from '../../../api/src/guide';
@@ -33,9 +37,11 @@ type LookHandlers = {
   onToggleQuestions: () => void;
   onAction: () => void;
   onNext: () => void;
+  onConfirm?: () => void;
   onClose: () => void;
   onOpenStep: (stepId: string) => void;
   notice?: string;
+  preview?: FarmStepPreview;
 };
 
 const serif = 'Georgia';
@@ -201,17 +207,25 @@ export function PageLook(props: LookHandlers) {
       {current ? (
         <View accessibilityLabel={`${current.title}, current`} style={stepCard}>
           <Text style={tileTitle}>{current.title}</Text>
-          <Text style={pageTip}>{current.tip}</Text>
-          <SetupButton label={current.action} onPress={props.onAction} style={{ marginTop: 24 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel="skip for now" onPress={props.onNext} style={skipHit}>
-            <Text style={skipText}>skip for now</Text>
+          {props.preview?.prefilled && props.preview.lines.length ? (
+            <View style={{ marginTop: 8 }}>
+              {props.preview.lines.map((line) => (
+                <Text key={line} style={previewLine}>{line}</Text>
+              ))}
+            </View>
+          ) : (
+            <Text style={pageTip}>{current.tip}</Text>
+          )}
+          <SetupButton compact label={props.preview?.prefilled ? LOOKS_RIGHT : current.action} onPress={props.preview?.prefilled ? (props.onConfirm || props.onNext) : props.onAction} style={{ marginTop: 16 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel={props.preview?.prefilled ? MAKE_EDITS : SKIP_FOR_NOW} onPress={props.preview?.prefilled ? props.onAction : props.onNext} hitSlop={{ top: 8, bottom: 12, left: 20, right: 20 }} style={cardSkip}>
+            <Text style={cardSkipText}>{props.preview?.prefilled ? MAKE_EDITS : SKIP_FOR_NOW}</Text>
           </Pressable>
         </View>
       ) : (
         <View accessibilityLabel="you are set" style={stepCard}>
           <Text style={tileTitle}>you are set</Text>
           <Text style={pageTip}>{SETUP_DONE_LINE}</Text>
-          <SetupButton label="all set" onPress={props.onClose} style={{ marginTop: 24 }} />
+          <SetupButton compact label="all set" onPress={props.onClose} style={{ marginTop: 16 }} />
         </View>
       )}
       <Text style={listHeading}>all five steps</Text>
@@ -333,9 +347,11 @@ const pageLead = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, c
 const pageCount = { fontFamily: 'Inter' as const, fontSize: 12, lineHeight: 16, color: colors.gray, textAlign: 'center' as const, ...lower };
 const savedNote = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, marginTop: 8 };
 const pageTrack = { height: 4, borderRadius: 999, backgroundColor: colors.hair, marginTop: 8, overflow: 'hidden' as const };
-const stepCard = { backgroundColor: colors.cream, borderRadius: 16, padding: 24, marginTop: 24 };
+const stepCard = { backgroundColor: colors.cream, borderRadius: 16, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, marginTop: 24 };
 const skipHit = { minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const, marginTop: 8 };
-const skipText = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy };
+const cardSkip = { alignItems: 'center' as const, justifyContent: 'center' as const, marginTop: 8, paddingVertical: 2 };
+const cardSkipText = { fontFamily: 'Inter' as const, fontSize: 13, lineHeight: 18, fontWeight: '400' as const, color: '#5A6475', textTransform: 'lowercase' as const };
+
 const listHeading = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, fontWeight: '600' as const, color: colors.navy, marginTop: 32 };
 const stepRow = { minHeight: 44, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 16 };
 const stepRing = { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: '#8A909E', alignItems: 'center' as const, justifyContent: 'center' as const };
@@ -358,3 +374,4 @@ const checkMark = { fontFamily: 'Inter' as const, fontSize: 15, fontWeight: '600
 const compactTitle = { flex: 1, fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 20, fontWeight: '600' as const, color: colors.navy, ...lower };
 const tileTitle = { fontFamily: 'Inter' as const, fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: colors.navy, ...lower };
 const pageTip = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: setupCaption, marginTop: 8, ...lower };
+const previewLine = { fontFamily: 'Inter' as const, fontSize: 15, lineHeight: 22, color: colors.navy, marginTop: 4 };

@@ -38,7 +38,12 @@ import {
   SHOPPER_PREVIEW_HEADING,
   farmHeroPhoto,
   letterNote,
+  LOOKS_RIGHT,
+  MAKE_EDITS,
+  SKIP_FOR_NOW,
   completeFarmStep,
+  farmStepPreview,
+  guideResetRequested,
   pageGuideNext,
   setupStepLabel,
   searchFaqs,
@@ -163,6 +168,40 @@ test('done on a setup step checks it off, and the next unfinished step opens', (
   const stored = readGuideState(JSON.stringify(afterProfile), 'farm');
   assert.deepEqual(stored.done, ['profile']);
   assert.equal(stored.stepId, 'products');
+});
+
+test('a prefilled step can be confirmed, and a blank step still asks for the missing info', () => {
+  const draft = {
+    name: 'Sample Lane',
+    town: 'Spanish Fork',
+    story: 'peaches and eggs',
+    products: [
+      { name: 'peaches', unit: 'lb', priceCents: 500, photoKey: 'peaches' },
+      { name: 'eggs', unit: 'dozen', priceCents: 600, photoKey: 'eggs' },
+    ],
+  };
+  const profile = farmStepPreview('profile', draft);
+  assert.equal(profile.prefilled, true);
+  assert.deepEqual(profile.lines, ['Sample Lane', 'Spanish Fork', 'peaches and eggs']);
+  const products = farmStepPreview('products', draft);
+  assert.equal(products.prefilled, true);
+  assert.equal(products.lines[0], 'peaches, $5 / lb');
+  assert.equal(farmStepPreview('photos', draft).prefilled, true);
+  assert.equal(farmStepPreview('bank', draft).prefilled, false);
+  assert.equal(farmStepPreview('approval', draft).prefilled, false);
+  assert.equal(farmStepPreview('profile', { name: '', town: '' }).prefilled, false);
+  assert.equal(farmStepPreview('products', { products: [] }).prefilled, false);
+  const pageFacts = { profile: false, products: false, photos: false, bank: false, approval: false };
+  const confirmed = guideView('farm', pageFacts, completeFarmStep(readGuideState(null, 'farm'), 'profile'));
+  assert.equal(confirmed.steps.find((step) => step.id === 'profile')?.done, true);
+  assert.equal(confirmed.current.id, 'products');
+  assert.equal(LOOKS_RIGHT, 'looks right');
+  assert.equal(MAKE_EDITS, 'no, make edits');
+  assert.equal(SKIP_FOR_NOW, 'skip for now');
+  assert.equal(`${LOOKS_RIGHT} ${MAKE_EDITS} ${profile.lines.join(' ')}`.includes('\u2014'), false);
+  assert.equal(guideResetRequested('1'), true);
+  assert.equal(guideResetRequested(undefined, 'true'), true);
+  assert.equal(guideResetRequested('0'), false);
 });
 
 test('next on the tile page stays on the tiles and a missing portrait uses the field', () => {

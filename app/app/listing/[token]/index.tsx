@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,8 @@ import { FarmOnboarding, nextOnboardingStep, prevOnboardingStep, type Onboarding
 import { photoSource } from '../../../src/lib/photos';
 import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
 import { searchProducts } from '../../../../api/src/search';
-import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, farmGuideFacts, farmHeroPhoto, setupLook } from '../../../../api/src/guide';
+import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, farmGuideFacts, farmHeroPhoto, guideResetRequested, guideStorageKey, setupLook } from '../../../../api/src/guide';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PhotoTask, SetupTaskFrame, keyboardFocus, useKeyboardFocusRing } from '../../../src/components/setupTask';
 import { prepareFarmerPhoto } from '../../../src/lib/uploadPhoto';
 import { SetupGuide } from '../../../src/components/SetupGuide';
@@ -51,7 +52,7 @@ type Listing = {
 
 
 export default function ListingApproval() {
-  const params = useLocalSearchParams<{ token: string; preview_step?: string; payout?: string; guide?: string; look?: string; demoStops?: string }>();
+  const params = useLocalSearchParams<{ token: string; preview_step?: string; payout?: string; guide?: string; look?: string; demoStops?: string; reset_guide?: string; restart?: string }>();
   const token = params.token;
   const previewing = onboardingStep(params.preview_step);
   const [step, setStep] = useState<OnboardingStep | null>(previewing);
@@ -89,11 +90,34 @@ export default function ListingApproval() {
   const [setupFocus, setSetupFocus] = useState<string | null>(null);
   const [finishStep, setFinishStep] = useState<string | null>(null);
   const [finishNonce, setFinishNonce] = useState(0);
+  const [guideEpoch, setGuideEpoch] = useState(0);
+  const guideResetDone = useRef(false);
   const [photoDrafts, setPhotoDrafts] = useState<Record<string, string>>({});
   const [photoNote, setPhotoNote] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
   const [savedNote, setSavedNote] = useState('');
   const [profileTried, setProfileTried] = useState(false);
+
+  useEffect(() => {
+    if (!token || guideResetDone.current || !guideResetRequested(params.reset_guide, params.restart)) return;
+    guideResetDone.current = true;
+    AsyncStorage.removeItem(guideStorageKey('farm', token)).catch(() => undefined);
+    setFinishStep(null);
+    setFinishNonce(0);
+    setSetupFocus(null);
+    setStep(null);
+    setFilling(false);
+    setGuideOpen(true);
+    setGuideEpoch((value) => value + 1);
+    router.setParams({ reset_guide: '', restart: '', guide: '' });
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('reset_guide');
+      url.searchParams.delete('restart');
+      url.searchParams.delete('guide');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    }
+  }, [token, params.reset_guide, params.restart]);
 
   useEffect(() => {
     if (typeof params.guide !== 'string' || !params.guide) return;
@@ -400,8 +424,17 @@ export default function ListingApproval() {
   const fromTiles = look === 'page' && guideOpen && setupFocus === 'bank';
   const guideNode = data && token && !denied ? (
     <SetupGuide
+      key={`${token}-${guideEpoch}`}
       audience="farm"
       accountId={token}
+      draft={{
+        name: data.farmName,
+        town: data.location,
+        story: data.story,
+        products: data.products,
+        bankConnected: bankReady || !!data.onboarding?.payoutConnected,
+        payByCheck: data.onboarding?.payPref === 'check',
+      }}
       look={look}
       farmName={data.farmName}
       heroPhoto={hero.photo}
@@ -436,7 +469,7 @@ export default function ListingApproval() {
     <Shell
       top="none"
       sticky={null}
-      hideNav={!!(showPageSetup || step || photoTask || approvalTask)}
+      hideNav={!!(showPageSetup || step || profileTask || productsTask || photoTask || approvalTask)}
     >
       <Wrap style={{ paddingTop: showPageSetup ? (desktop ? 20 : 8) : (desktop ? 48 : 28) }}>
         {step ? (
@@ -517,7 +550,7 @@ export default function ListingApproval() {
           </SetupTaskFrame>
         ) : null}
         {productsTask && data ? (
-          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={finishTask} pinDone>
+          <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={finishTask}>
             {data.products.map((product, index) => (
               <View key={`${product.name}-${index}`} style={{ marginTop: 18, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1 }}>

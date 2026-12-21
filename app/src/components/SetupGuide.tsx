@@ -13,8 +13,10 @@ import {
   guideStorageKey,
   guideView,
   completeFarmStep,
+  farmStepPreview,
   markGuideStep,
   readGuideState,
+  type FarmDraftPreview,
   type GuideAnswerer,
   type GuideAudience,
   type GuideFacts,
@@ -42,6 +44,7 @@ export function SetupGuide({
   notice,
   finishStep,
   finishNonce = 0,
+  draft,
 }: {
   audience: GuideAudience;
   accountId: string;
@@ -64,6 +67,8 @@ export function SetupGuide({
   /** Step the farmer just finished. Bump finishNonce so the helper checks it off. */
   finishStep?: string | null;
   finishNonce?: number;
+  /** Saved farm draft. A filled step offers looks right instead of the blank action. */
+  draft?: FarmDraftPreview;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useLayout();
@@ -166,9 +171,6 @@ export function SetupGuide({
     if (look === 'page') {
       const advanced = completeFarmStep(state, view.current.id, audience);
       save(advanced);
-      const href = hrefFor?.(advanced.stepId);
-      const guide = href ? new URL(href, 'https://themaincoursemarket.com').searchParams.get('guide') : null;
-      if (guide) router.setParams({ guide });
       return;
     }
     const done = state.done.includes(view.current.id) ? state.done : [...state.done, view.current.id];
@@ -196,9 +198,11 @@ export function SetupGuide({
       onToggleQuestions: () => setQuestionsOpen((value) => !value),
       onAction: () => openStep(view.current.id),
       onNext: goNext,
+      onConfirm: goNext,
       onClose: close,
       onOpenStep: openStep,
       notice,
+      preview: audience === 'farm' && draft ? farmStepPreview(view.current.id, draft) : undefined,
     };
     if (!shown) return null;
     if (look === 'page') return <PageLook {...alternate} />;
