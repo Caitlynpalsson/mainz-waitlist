@@ -24,6 +24,7 @@ import {
   previewFarmCsv,
   previewItemAddable,
   publicOnboarding,
+  inventoryWhereFromChoice,
   requestListingChanges,
   resendDeniedListing,
   staffApproveListing,
@@ -61,6 +62,7 @@ type DraftRow = {
   pickup_ok: number;
   pickup_note: string;
   onboarding_done: number;
+  inventory_where?: string;
   meet_line: string;
   hero_photo?: string;
   created_at: string;
@@ -295,12 +297,18 @@ export async function saveOnboarding(env: Env, token: string, body: Record<strin
   if (body.payoutConnected === true && !stripeReady) connected = 0;
   const pickupOk = body.pickupOk === true ? 1 : body.pickupOk === false ? 0 : (Number(listing.pickup_ok) === 1 ? 1 : 0);
   const pickupNote = body.pickupNote != null ? String(body.pickupNote).trim().slice(0, 500) : (listing.pickup_note || '');
+  const inventoryWhere = body.inventoryWhere == null
+    ? inventoryWhereFromChoice(listing.inventory_where)
+    : inventoryWhereFromChoice(body.inventoryWhere);
+  if (body.inventoryWhere != null && String(body.inventoryWhere).trim() && !inventoryWhere) {
+    throw new HttpError('pick where you track inventory, or skip for now.');
+  }
   const done = body.done === true ? 1 : (Number(listing.onboarding_done) === 1 ? 1 : 0);
   await env.DB.prepare(
     `UPDATE listing_drafts
-     SET reach_via = ?, reach_email = ?, reach_phone = ?, pay_pref = ?, payout_connected = ?, pickup_ok = ?, pickup_note = ?, onboarding_done = ?, updated_at = datetime('now')
+     SET reach_via = ?, reach_email = ?, reach_phone = ?, pay_pref = ?, payout_connected = ?, pickup_ok = ?, pickup_note = ?, inventory_where = ?, onboarding_done = ?, updated_at = datetime('now')
      WHERE id = ?`,
-  ).bind(via, email, typedPhone, pay, connected, pickupOk, pickupNote, done, listing.id).run();
+  ).bind(via, email, typedPhone, pay, connected, pickupOk, pickupNote, inventoryWhere, done, listing.id).run();
   const saved = await byToken(env, token);
   return json(await present(env, saved!));
 }
@@ -394,6 +402,7 @@ export async function adminSaveListing(env: Env, id: number | null, body: Record
     await env.DB.prepare(
       `UPDATE listing_drafts SET farm_name = ?, farmer_names = ?, story = ?, location = ?, updated_at = datetime('now') WHERE id = ?`,
     ).bind(farmName, farmerNames, story, location, listingId).run();
+    await env.DB.prepare(`DELETE FROM listing_product_sync_links WHERE listing_id = ?`).bind(listingId).run();
     await env.DB.prepare(`DELETE FROM listing_products WHERE listing_id = ?`).bind(listingId).run();
   }
   let sort = 0;
@@ -633,25 +642,61 @@ function readFarmProducts(value: unknown) {
 }
 
 async function replaceProducts(env: Env, listingId: number, products: ListingProductInput[]) {
-  await env.DB.prepare(`DELETE FROM listing_products WHERE listing_id = ?`).bind(listingId).run();
+  const existing = await env.DB.prepare(
+    `SELECT id, name, source_url, availability FROM listing_products WHERE listing_id = ?`,
+  ).bind(listingId).all<{ id: number; name: string; source_url: string; availability: string }>();
+  const unused = new Set(existing.results.map((row) => row.id));
   let sort = 0;
   for (const product of products) {
-    await env.DB.prepare(
-      `INSERT INTO listing_products (listing_id, name, price_cents, unit, photo_key, source_url, price_status, needs_udaf_check, availability, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(
-      listingId,
-      product.name,
-      product.priceCents,
-      product.unit,
-      product.photoKey,
-      product.sourceUrl,
-      product.priceStatus || 'public',
-      product.needsUdafCheck ? 1 : 0,
-      product.availability || '',
-      sort,
-    ).run();
+    const match = existing.results.find((row) => unused.has(row.id) && row.name.trim().toLowerCase() === product.name.trim().toLowerCase());
+    const availability = product.availability != null ? product.availability : (match?.availability || '');
+    const sourceUrl = product.sourceUrl || match?.source_url || '';
+    if (match) {
+      unused.delete(match.id);
+      await env.DB.prepare(
+        `UPDATE listing_products SET name = ?, price_cents = ?, unit = ?, photo_key = ?, source_url = ?, availability = ?, sort_order = ? WHERE id = ?`,
+      ).bind(product.name, product.priceCents, product.unit, product.photoKey, sourceUrl, availability, sort, match.id).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO listing_products (listing_id, name, price_cents, unit, photo_key, source_url, price_status, needs_udaf_check, availability, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        listingId,
+        product.name,
+        product.priceCents,
+        product.unit,
+        product.photoKey,
+        sourceUrl,
+        product.priceStatus || 'public',
+        product.needsUdafCheck ? 1 : 0,
+        availability,
+        sort,
+      ).run();
+    }
     sort += 1;
   }
+  for (const id of unused) {
+    await env.DB.prepare(`DELETE FROM listing_product_sync_links WHERE listing_product_id = ?`).bind(id).run();
+    await env.DB.prepare(`DELETE FROM listing_products WHERE id = ?`).bind(id).run();
+  }
+}
+
+export async function setListingAvailability(env: Env, token: string, productId: number, body: Record<string, unknown>): Promise<Response> {
+  const listing = await byToken(env, token);
+  if (!listing) throw new HttpError('we cannot find that listing.', 404);
+  if (listing.status === 'farm_denied') throw new HttpError('this page was removed.');
+  const product = await env.DB.prepare(
+    `SELECT id FROM listing_products WHERE id = ? AND listing_id = ?`,
+  ).bind(productId, listing.id).first();
+  if (!product) throw new HttpError('that product is not on this page.');
+  let availability = '';
+  try {
+    availability = parseAvailability(body.availability);
+  } catch {
+    throw new HttpError('unknown availability');
+  }
+  await env.DB.prepare(`UPDATE listing_products SET availability = ? WHERE id = ?`).bind(availability, productId).run();
+  const saved = await byToken(env, token);
+  return json(await present(env, saved!));
 }
 
 function readProducts(value: unknown): ListingProductInput[] {

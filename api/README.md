@@ -111,6 +111,8 @@ npx wrangler d1 migrations apply mainz --remote
 
 `0031_staff_preview_links.sql` stores hashed one-time staff links and sessions. The admin token is never in the link or the phone. Make one with `POST /api/admin/listings/shopper-link` and `Authorization: Bearer` the admin token. The body is `{ "token": "<listing token>" }`. The reply `path` is `/staff/go/<code>`. The code can be opened for 24 hours and is spent on the first open. That phone then keeps a staff session for 30 days and can open any hidden draft at `/listing/<token>/shopper`. `POST /api/admin/staff-sessions/revoke` with the same admin header ends every staff session.
 
+`0040_listing_inventory.sql` stores an optional "where do you track inventory?" answer and public store links. The 15 minute cron checks Shopify, Squarespace, and 87 Farms feeds. A failed or malformed feed keeps the last known stock. Farms that pack to order, and farms with no linked store, are skipped. Apply this locally. Do not treat a preview deploy as done until someone asks.
+
 ## Sample data
 
 Four approved farms and one pending application are loaded. They are made up. Distances are sample miles from Spanish Fork, not a live map.

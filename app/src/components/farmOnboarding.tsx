@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View, type TextStyle } from 'react-native';
 import {
+  INVENTORY_WHERE,
+  INVENTORY_WHERE_LINE,
+  INVENTORY_WHERE_SKIP,
+  INVENTORY_WHERE_TITLE,
   ONBOARDING_DONE,
   ONBOARDING_SMS,
   ONBOARDING_STEPS,
@@ -10,6 +14,7 @@ import {
   PAY_STEP_LINE,
   PAYDAY_LINE,
   PAY_STEP_TITLE,
+  type InventoryWhere,
   type OnboardingStep,
   type PayPref,
 } from '../../../api/src/listing';
@@ -25,6 +30,7 @@ export type OnboardingAnswers = {
   payoutConnected?: boolean;
   pickupNote: string;
   pickupOk: boolean;
+  inventoryWhere?: '' | InventoryWhere;
 };
 
 export function FarmOnboarding({
@@ -77,6 +83,7 @@ export function FarmOnboarding({
   const [editing, setEditing] = useState(false);
   const [pickupText, setPickupText] = useState(answers.pickupNote || pickupLines.join('\n'));
   const shown = answers.pickupNote || pickupLines.join('\n');
+  const [inventoryWhere, setInventoryWhere] = useState<'' | InventoryWhere>(answers.inventoryWhere || '');
 
   if (fromSetup && step === 'pay') {
     return (
@@ -218,6 +225,29 @@ export function FarmOnboarding({
               <Text style={link}>edit</Text>
             </Pressable>
           ) : null}
+        </>
+      ) : null}
+      {step === 'stock' ? (
+        <>
+          <Text style={headline}>{INVENTORY_WHERE_TITLE}</Text>
+          <Text style={quiet}>{INVENTORY_WHERE_LINE}</Text>
+          <View style={row}>
+            {INVENTORY_WHERE.map((choice) => (
+              <Pill
+                key={choice}
+                cream={inventoryWhere !== choice}
+                on={inventoryWhere === choice}
+                label={choice}
+                onPress={() => setInventoryWhere(choice)}
+              />
+            ))}
+          </View>
+          <View style={{ marginTop: 28, width: '100%' }}>
+            <PrimaryButton label={busy ? 'saving…' : 'next'} disabled={busy} onPress={() => onNext({ inventoryWhere })} />
+          </View>
+          <Pressable onPress={() => onNext({ inventoryWhere: answers.inventoryWhere || '' })} style={{ marginTop: 16 }} disabled={busy}>
+            <Text style={link}>{INVENTORY_WHERE_SKIP}</Text>
+          </Pressable>
         </>
       ) : null}
       {step === 'done' ? (

@@ -7,7 +7,7 @@ import { FarmBelow } from '../../../src/components/farmBelow';
 import { Cap, FarmAvatar, FoodImage, FulfillmentPills, Grid, Pill, PrimaryButton, ShopCard, Wrap, useBoxWidth } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { colors, useLayout } from '../../../src/theme';
-import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, displaySentences, displayTown, draftDisplayPrice, listingClaimFinished, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref } from '../../../../api/src/listing';
+import { INVENTORY_WHERE, INVENTORY_WHERE_LINE, INVENTORY_WHERE_TITLE, LISTING_CONFIRM_LINE, LISTING_NEXT_BATCH, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, displaySentences, displayTown, draftDisplayPrice, listingClaimFinished, onboardingStep, portraitIsLogo, type InventoryWhere, type OnboardingStep, type PayPref } from '../../../../api/src/listing';
 import { dollars } from '../../../src/lib/money';
 import { FarmOnboarding, nextOnboardingStep, prevOnboardingStep, type OnboardingAnswers } from '../../../src/components/farmOnboarding';
 import { photoSource } from '../../../src/lib/photos';
@@ -225,6 +225,7 @@ export default function ListingApproval() {
             unit: product.unit,
             priceCents: product.priceCents,
             photoKey: product.photoKey,
+            availability: product.availability || '',
           })),
         }),
       });
@@ -250,6 +251,41 @@ export default function ListingApproval() {
     setDraftPrice('');
     setQuery('');
     save(products);
+  }
+
+  async function saveInventoryWhere(choice: '' | InventoryWhere) {
+    if (!token) return;
+    setBusy(true);
+    setFormError('');
+    try {
+      const next = await api<Listing>(`/api/listings/${token}/onboarding`, {
+        method: 'POST',
+        body: JSON.stringify({ inventoryWhere: choice }),
+      });
+      take(next, false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleAvailability(product: Product) {
+    if (!token || !product.id) return;
+    const availability = product.availability === LISTING_NEXT_BATCH ? '' : LISTING_NEXT_BATCH;
+    setBusy(true);
+    setFormError('');
+    try {
+      const next = await api<Listing>(`/api/listings/${token}/products/${product.id}/availability`, {
+        method: 'POST',
+        body: JSON.stringify({ availability }),
+      });
+      take(next, false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function sendPrice(product: Product) {
@@ -299,7 +335,7 @@ export default function ListingApproval() {
   }
 
   async function move(next: OnboardingStep | null, patch: Partial<OnboardingAnswers> & { done?: boolean; reachPhone?: string }) {
-    const saving = !previewing && token && (patch.reachVia || patch.payPref || patch.payoutConnected != null || patch.pickupNote != null || patch.pickupOk != null || patch.done);
+    const saving = !previewing && token && (patch.reachVia || patch.payPref || patch.payoutConnected != null || patch.pickupNote != null || patch.pickupOk != null || patch.inventoryWhere != null || patch.done);
     if (saving) {
       setBusy(true);
       setFormError('');
@@ -452,6 +488,7 @@ export default function ListingApproval() {
               payoutConnected: bankReady || !!data?.onboarding?.payoutConnected,
               pickupNote: data?.onboarding?.pickupNote || '',
               pickupOk: !!data?.onboarding?.pickupOk,
+              inventoryWhere: data?.onboarding?.inventoryWhere || '',
             }}
             pickupLines={data?.pickupPreview || []}
             preview={!!previewing}
@@ -521,11 +558,32 @@ export default function ListingApproval() {
         ) : null}
         {productsTask && data ? (
           <SetupTaskFrame title={PRODUCTS_TASK_TITLE} subtitle={PRODUCTS_TASK_LINE} onBack={backToSetup} onDone={finishTask}>
+            <Text style={{ fontFamily: 'Inter', fontSize: 16, lineHeight: 24, color: colors.navy, marginTop: 8 }}>{INVENTORY_WHERE_TITLE}</Text>
+            <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654', marginTop: 6 }}>{INVENTORY_WHERE_LINE}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+              {INVENTORY_WHERE.map((choice) => (
+                <Pill
+                  key={choice}
+                  cream={(data.onboarding?.inventoryWhere || '') !== choice}
+                  on={(data.onboarding?.inventoryWhere || '') === choice}
+                  label={choice}
+                  onPress={() => { void saveInventoryWhere(choice); }}
+                />
+              ))}
+            </View>
             {data.products.map((product, index) => (
               <View key={`${product.name}-${index}`} style={{ marginTop: 18, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: '600', color: colors.navy }}>{product.name.charAt(0).toUpperCase() + product.name.slice(1)}</Text>
                   <Text style={{ fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: '#3E4654', marginTop: 2 }}>{product.priceCents ? `${dollars(product.priceCents, 'auto')} / ${product.unit}` : 'No price yet'}</Text>
+                  <View style={{ marginTop: 8, alignSelf: 'flex-start' }}>
+                    <Pill
+                      cream={product.availability !== LISTING_NEXT_BATCH}
+                      on={product.availability === LISTING_NEXT_BATCH}
+                      label={product.availability === LISTING_NEXT_BATCH ? 'next batch coming' : 'in stock'}
+                      onPress={() => { if (!busy && product.id) void toggleAvailability(product); }}
+                    />
+                  </View>
                 </View>
                 {confirmRemove === index ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
