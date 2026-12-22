@@ -7,12 +7,10 @@ import { FarmBelow } from '../../../src/components/farmBelow';
 import { Cap, FarmAvatar, FoodImage, FulfillmentPills, Grid, Pill, PrimaryButton, ShopCard, Wrap, useBoxWidth } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { colors, useLayout } from '../../../src/theme';
-import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, REMOVE_REASONS, displaySentences, displayTown, draftDisplayPrice, listingClaimFinished, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref, type RemoveReason } from '../../../../api/src/listing';
+import { LISTING_CONFIRM_LINE, LISTING_REMOVED_LINE, LISTING_THANKS_LINE, ONBOARDING_SMS, ONBOARDING_TEXT_US, displaySentences, displayTown, draftDisplayPrice, listingClaimFinished, onboardingStep, portraitIsLogo, type OnboardingStep, type PayPref } from '../../../../api/src/listing';
 import { dollars } from '../../../src/lib/money';
 import { FarmOnboarding, nextOnboardingStep, prevOnboardingStep, type OnboardingAnswers } from '../../../src/components/farmOnboarding';
 import { photoSource } from '../../../src/lib/photos';
-import { ProductSearchField, ProductSearchIcon, SEARCH_EMPTY } from '../../../src/components/miniSearch';
-import { searchProducts } from '../../../../api/src/search';
 import { APPROVAL_TASK_LINE, APPROVAL_TASK_TITLE, PRODUCTS_TASK_LINE, PRODUCTS_TASK_TITLE, PROFILE_TASK_LINE, PROFILE_TASK_TITLE, farmGuideFacts, farmHeroPhoto, guideResetRequested, guideStorageKey, setupLook } from '../../../../api/src/guide';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PhotoTask, SetupTaskFrame, keyboardFocus, useKeyboardFocusRing } from '../../../src/components/setupTask';
@@ -66,9 +64,6 @@ export default function ListingApproval() {
   const [sheet, setSheet] = useState(false);
   const [ask, setAsk] = useState("what's off?");
   const [off, setOff] = useState(false);
-  const [down, setDown] = useState(false);
-  const [downReason, setDownReason] = useState<RemoveReason | ''>('');
-  const [downNote, setDownNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [filling, setFilling] = useState(false);
@@ -83,8 +78,6 @@ export default function ListingApproval() {
   const [picked, setPicked] = useState<Food | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [editPrice, setEditPrice] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [productQuery, setProductQuery] = useState('');
   const [bankReady, setBankReady] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [setupFocus, setSetupFocus] = useState<string | null>(null);
@@ -209,7 +202,6 @@ export default function ListingApproval() {
       take(next, false);
       setNote('');
       setSheet(false);
-      setDown(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'try again.');
     } finally {
@@ -282,18 +274,8 @@ export default function ListingApproval() {
   function openChange(prompt: string) {
     setAsk(prompt);
     setOff(true);
-    setDown(false);
     setFormError('');
     setSheet(true);
-  }
-
-  function openDown() {
-    setSheet(false);
-    setOff(false);
-    setDownReason('');
-    setDownNote('');
-    setFormError('');
-    setDown(true);
   }
 
   async function startOnboarding() {
@@ -658,31 +640,7 @@ export default function ListingApproval() {
         {!step && preview && data && !photoTask && !approvalTask && !showPageSetup ? (
           <>
             <View style={{ marginTop: desktop ? 8 : 0, alignItems: 'center', paddingHorizontal: desktop ? 8 : 0 }}>
-              <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 32, marginBottom: 10 }}>
-                <View style={{ opacity: sheet || down ? 0 : 1 }} pointerEvents={sheet || down ? 'none' : 'auto'}>
-                  {searchOpen ? null : <ProductSearchIcon onPress={() => setSearchOpen(true)} />}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="take my page down"
-                  onPress={openDown}
-                  style={[quietClose, sheet || down ? { opacity: 0 } : null]}
-                  pointerEvents={sheet || down ? 'none' : 'auto'}
-                >
-                  <Text style={quietCloseMark}>x</Text>
-                </Pressable>
-              </View>
-              {searchOpen && !sheet && !down ? (
-                <View style={{ width: '100%', maxWidth: 520, marginBottom: 18 }}>
-                  <ProductSearchField
-                    farmName={data.farmName}
-                    value={productQuery}
-                    onChange={setProductQuery}
-                    onClose={() => { setSearchOpen(false); setProductQuery(''); }}
-                  />
-                </View>
-              ) : null}
-              {sheet || down ? null : (
+              {sheet ? null : (
                 <View style={banner}>
                   <Text style={bannerTitle}>made with love for {data.farmName.toLowerCase()}</Text>
                   <Text style={bannerBody}>we built this page for you from your website. it's yours. tap to make it official, change anything, or take it down anytime.</Text>
@@ -709,7 +667,7 @@ export default function ListingApproval() {
             </View>
             <View style={{ marginTop: desktop ? 48 : 32 }}>
               <Grid cols={shopCols} gap={gap}>
-                {searchProducts(data.products, productQuery).map((product) => {
+                {data.products.map((product) => {
                   const shown = draftDisplayPrice(product, data.priceFixes || []);
                   return (
                   <View key={product.id || product.name}>
@@ -760,8 +718,7 @@ export default function ListingApproval() {
                 </Pressable>
                 ) : null}
               </Grid>
-              {productQuery && searchProducts(data.products, productQuery).length === 0 ? <Text style={{ ...quiet, marginTop: 22 }}>{SEARCH_EMPTY}</Text> : null}
-              {productQuery.trim() ? null : <FarmBelow story={data.story} alreadyShown={data.story} meetLine={data.meetLine} pickupLine={data.pickupLine} town={data.location} grows={data.products.map((product) => product.name)} photo={data.profilePhoto} width={cell * shopCols} />}
+              <FarmBelow story={data.story} alreadyShown={data.story} meetLine={data.meetLine} pickupLine={data.pickupLine} town={data.location} grows={data.products.map((product) => product.name)} photo={data.profilePhoto} width={cell * shopCols} />
             </View>
           </>
         ) : null}
@@ -780,17 +737,6 @@ export default function ListingApproval() {
         onChanges={() => send(`/api/listings/${token}/changes`, { note })}
       />
       {showPageSetup || look === 'page' ? null : guideNode}
-      <DownSheet
-        open={down}
-        busy={busy}
-        error={formError}
-        reason={downReason}
-        setReason={setDownReason}
-        note={downNote}
-        setNote={setDownNote}
-        onClose={() => setDown(false)}
-        onRemove={() => send(`/api/listings/${token}/deny`, { reason: downReason, note: downReason === 'other' ? downNote : '' })}
-      />
     </Shell>
   );
 }
@@ -845,64 +791,6 @@ function ConfirmSheet({
           <Pressable onPress={onClose} style={{ marginTop: 16, alignItems: 'center' }}>
             <Text style={quiet}>close</Text>
           </Pressable>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
-function DownSheet({
-  open, busy, error, reason, setReason, note, setNote, onClose, onRemove,
-}: {
-  open: boolean;
-  busy: boolean;
-  error: string;
-  reason: RemoveReason | '';
-  setReason: (value: RemoveReason) => void;
-  note: string;
-  setNote: (value: string) => void;
-  onClose: () => void;
-  onRemove: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  useOverlay(open);
-  return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="keep my page" onPress={onClose} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,33,61,0.28)' }} />
-        <View style={{ backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 28 + insets.bottom }}>
-          <Text style={headline}>no worries. mind telling us why?</Text>
-          <View style={reasonRow}>
-            {REMOVE_REASONS.map((choice) => {
-              const on = reason === choice;
-              return (
-                <Pressable key={choice} accessibilityRole="button" onPress={() => setReason(choice)} style={[reasonPill, on ? reasonPillOn : null]}>
-                  <Text style={[reasonText, on ? reasonTextOn : null]}>{choice}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {reason === 'other' ? (
-            <TextInput
-              value={note}
-              onChangeText={(value) => setNote(value.slice(0, 280))}
-              placeholder="a few words, if you want"
-              placeholderTextColor={colors.gray}
-              autoCapitalize="none"
-              maxLength={280}
-              accessibilityLabel="a few words, if you want"
-              style={field}
-            />
-          ) : null}
-          {reason ? (
-            <View style={{ marginTop: 22, width: '100%' }}>
-              <PrimaryButton label={busy ? 'saving…' : 'take my page down'} disabled={busy} onPress={onRemove} />
-            </View>
-          ) : null}
-          <Pressable onPress={onClose} style={{ marginTop: 16, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>
-            <Text style={quiet}>keep my page</Text>
-          </Pressable>
-          {error ? <Text style={{ ...quiet, color: colors.red, marginTop: 12 }}>{error}</Text> : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -1020,16 +908,9 @@ const confirmPill = {
   elevation: 4,
 };
 const confirmText = { fontFamily: 'Inter' as const, fontSize: 12, fontWeight: '600' as const, color: colors.navy };
-const quietClose = { width: 44, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const };
-const quietCloseMark = { fontFamily: 'Inter' as const, fontSize: 18, fontWeight: '500' as const, color: colors.gray };
-const reasonRow = { width: '100%' as const, gap: 8, marginTop: 22 };
-const reasonPill = { width: '100%' as const, minHeight: 48, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.cream, alignItems: 'center' as const, justifyContent: 'center' as const };
 const doneName = { fontFamily: 'Inter' as const, fontSize: 16, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const, marginTop: 14 };
 const doneLine = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 24, color: colors.ink, textAlign: 'center' as const, marginTop: 14, maxWidth: 340 };
 const smsLink = { color: colors.navy, whiteSpace: 'nowrap' as const };
-const reasonPillOn = { backgroundColor: colors.navy };
-const reasonText = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 18, color: colors.navy, textAlign: 'center' as const };
-const reasonTextOn = { color: colors.white };
 const banner = { width: '100%' as const, maxWidth: 520, backgroundColor: colors.cream, borderRadius: 28, paddingVertical: 22, paddingHorizontal: 18, alignItems: 'center' as const, marginBottom: 28 };
 const bannerTitle = { fontFamily: 'Inter' as const, fontSize: 16, lineHeight: 22, fontWeight: '600' as const, color: colors.navy, textAlign: 'center' as const };
 const bannerBody = { fontFamily: 'Inter' as const, fontSize: 14, lineHeight: 21, color: colors.ink, textAlign: 'center' as const, marginTop: 10 };
