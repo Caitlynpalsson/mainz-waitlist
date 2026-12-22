@@ -36,6 +36,7 @@ type Listing = {
   needsForm: boolean;
   removed?: boolean;
   profilePhoto?: string;
+  heroPhoto?: string;
   pickupDays?: string;
   deliveryDay?: string;
   pickupPreview?: string[];
@@ -54,9 +55,10 @@ export default function ListingApproval() {
   const token = params.token;
   const previewing = onboardingStep(params.preview_step);
   const [step, setStep] = useState<OnboardingStep | null>(previewing);
-  const { desktop, shopCols, height } = useLayout();
+  const { desktop, shopCols, height, box } = useLayout();
   const gap = desktop ? 36 : 14;
   const cell = useBoxWidth(shopCols, gap);
+  const heroSize = Math.min(box, 520);
   const [data, setData] = useState<Listing | null>(null);
   usePageTitle(data?.farmName || '');
   const [error, setError] = useState('');
@@ -390,7 +392,9 @@ export default function ListingApproval() {
   const profileTask = look === 'page' && guideOpen && filling && setupFocus === 'profile';
   const productsTask = look === 'page' && guideOpen && filling && setupFocus === 'products';
   const showPageSetup = look === 'page' && guideOpen && preview && !step && !setupFocus;
-  const hero = data ? { photo: farmHeroPhoto(data.profilePhoto), name: data.farmName } : { photo: '', name: '' };
+  const listingHero = (data?.heroPhoto || '').trim();
+  const hero = data ? { photo: farmHeroPhoto(listingHero || data.profilePhoto), name: data.farmName } : { photo: '', name: '' };
+  const showDraftHero = !!listingHero && !!photoSource(listingHero);
   const fromTiles = look === 'page' && guideOpen && setupFocus === 'bank';
   const guideNode = data && token && !denied ? (
     <SetupGuide
@@ -654,6 +658,11 @@ export default function ListingApproval() {
                   </View>
                 </View>
               )}
+              {showDraftHero ? (
+                <View style={{ width: heroSize, height: heroSize, borderRadius: 28, overflow: 'hidden', marginBottom: 22, backgroundColor: colors.cream }}>
+                  <FoodImage photo={listingHero} name={data.farmName} width={heroSize} height={heroSize} />
+                </View>
+              ) : null}
               <FarmAvatar photo={data.profilePhoto} name={data.farmName} size={desktop ? 96 : 72} />
               {data.location ? <Cap muted>{data.location.toLowerCase()}</Cap> : null}
               <Text style={title}>{data.farmName.toLowerCase()}</Text>
@@ -718,7 +727,7 @@ export default function ListingApproval() {
                 </Pressable>
                 ) : null}
               </Grid>
-              <FarmBelow story={data.story} alreadyShown={data.story} meetLine={data.meetLine} pickupLine={data.pickupLine} town={data.location} grows={data.products.map((product) => product.name)} photo={data.profilePhoto} width={cell * shopCols} />
+              <FarmBelow story={data.story} alreadyShown={data.story} meetLine={data.meetLine} pickupLine={data.pickupLine} town={data.location} grows={data.products.map((product) => product.name)} photo={data.profilePhoto} hero={data.heroPhoto} width={cell * shopCols} />
             </View>
           </>
         ) : null}
