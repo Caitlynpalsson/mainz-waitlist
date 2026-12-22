@@ -107,7 +107,7 @@ export default function ListingApproval() {
     setSetupFocus(null);
     setStep(null);
     setFilling(false);
-    setGuideOpen(true);
+    setGuideOpen(false);
     setGuideEpoch((value) => value + 1);
     router.setParams({ reset_guide: '', restart: '', guide: '' });
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -120,13 +120,9 @@ export default function ListingApproval() {
   }, [token, params.reset_guide, params.restart]);
 
   useEffect(() => {
+    if (setupLook(params.look) === 'page') return;
     if (typeof params.guide !== 'string' || !params.guide) return;
     setGuideOpen(true);
-    if (setupLook(params.look) === 'page' && params.guide === 'products') {
-      setSetupFocus('products');
-      setFilling(true);
-      setStep(null);
-    }
   }, [params.guide, params.look]);
 
   function setGuide(next: boolean) {
@@ -176,15 +172,7 @@ export default function ListingApproval() {
       setFarmerNames(next.farmerNames);
       setTown(next.location);
       setStory(next.story);
-      const pinProducts = params.guide === 'products';
-      if (pinProducts) {
-        setGuideOpen(true);
-        setSetupFocus('products');
-        setFilling(true);
-        setStep(null);
-      } else {
-        setFilling(next.needsForm && next.status !== 'farm_approved' && next.status !== 'farm_denied');
-      }
+      setFilling(false);
       setOpened(true);
     }
   }
