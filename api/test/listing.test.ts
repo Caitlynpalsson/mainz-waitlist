@@ -97,8 +97,17 @@ test('a listing product uses a catalog photo and a real price', () => {
   assert.equal(listingPhotoIsStock('peach'), true);
   assert.equal(listingPhotoIsStock('placeholder'), true);
   assert.equal(listingPhotoIsStock(''), true);
+  assert.equal(listingPhotoIsStock('stock-ground-beef'), true);
+  assert.equal(listingPhotoIsStock('mosida-steak'), false);
+  assert.equal(listingPhotoIsStock('mosida-ground-beef'), false);
+  assert.equal(listingPhotoIsStock('mosida-beef-roast'), false);
+  assert.equal(listingPhotoIsStock('mosida-bacon'), false);
+  assert.equal(listingPhotoIsStock('mosida-hero-butchers'), false);
   assert.equal(listingPhotoIsStock('data:image/jpeg;base64,abc'), false);
   assert.equal(listingPhotoIsStock('https://example.com/farm.jpg'), false);
+  assert.equal(cleanListingProduct({ name: 'ground beef', priceCents: 990, unit: 'lb', photoKey: 'mosida-ground-beef' }).photoKey, 'mosida-ground-beef');
+  assert.equal(cleanListingProduct({ name: 'beef roast', priceCents: 1195, unit: 'lb', photoKey: 'mosida-beef-roast' }).photoKey, 'mosida-beef-roast');
+  assert.equal(cleanListingProduct({ name: 'bacon', priceCents: 929, unit: 'lb', photoKey: 'mosida-bacon' }).photoKey, 'mosida-bacon');
   assert.equal(displaySentences('we grow peaches. they are sweet.'), 'We grow peaches. They are sweet.');
   assert.equal(displayTown('sample town, ut'), 'Sample Town, UT');
   assert.equal(displayTown('  spanish fork '), 'Spanish Fork');

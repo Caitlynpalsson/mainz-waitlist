@@ -50,4 +50,5 @@ test('a missing hero uses a real product photo, and a steak photo wins', () => {
   }), '87-milk');
   assert.equal(shopperHero({ heroPhoto: '', products: [{ name: 'milk', photoKey: 'stock-milk' }] }), '');
   assert.equal(shopperHero({ heroPhoto: 'ribeye-steak', products: [] }), 'ribeye-steak');
+  assert.equal(shopperHero({ heroPhoto: 'mosida-hero-butchers', products: [] }), 'mosida-hero-butchers');
 });

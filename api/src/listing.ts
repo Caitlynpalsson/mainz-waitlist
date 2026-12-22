@@ -50,6 +50,10 @@ export const LISTING_PHOTO_KEYS = [
   'mcarthur-tallow',
   'knight-raw-honey',
   'mosida-steak',
+  'mosida-ground-beef',
+  'mosida-beef-roast',
+  'mosida-bacon',
+  'mosida-hero-butchers',
   'hidden-hillside-raw-honey',
   'hidden-hillside-comb-honey',
   'lavender-hive-raw-honey',
@@ -699,11 +703,25 @@ export function displayTown(raw: string | null | undefined): string {
   }).join('');
 }
 
-/** A catalog key or an empty slot. A farm upload is a data URL or a web address. */
+const CATALOG_PHOTO_KEYS = new Set([
+  'peach',
+  'strawberry',
+  'carrot',
+  'honey',
+  'tomato',
+  'beets',
+  'comb',
+  'cow',
+  'placeholder',
+]);
+
+/** A catalog key or an empty slot. A farm photo key or a farm upload is not stock. */
 export function listingPhotoIsStock(photo: string | null | undefined): boolean {
   const value = String(photo || '').trim();
   if (!value || value === 'placeholder') return true;
   if (value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://')) return false;
+  if (value.startsWith('stock-')) return true;
+  if (LISTING_PHOTO_KEYS.includes(value as (typeof LISTING_PHOTO_KEYS)[number]) && !CATALOG_PHOTO_KEYS.has(value)) return false;
   return true;
 }
 

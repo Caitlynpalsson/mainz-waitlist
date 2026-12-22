@@ -177,6 +177,10 @@ const farmKnight = {
 
 const farmMosida = {
   'mosida-steak': require('../../assets/photos/mosida-steak.jpg'),
+  'mosida-ground-beef': require('../../assets/photos/mosida-ground-beef.jpg'),
+  'mosida-beef-roast': require('../../assets/photos/mosida-beef-roast.jpg'),
+  'mosida-bacon': require('../../assets/photos/mosida-bacon.jpg'),
+  'mosida-hero-butchers': require('../../assets/photos/mosida-hero-butchers.jpg'),
 } as const;
 
 const farmHiddenHillside = {
