@@ -215,7 +215,7 @@ export type ListingProductInput = {
 export const LISTING_NEXT_BATCH = 'next batch coming';
 export const PREVIEW_PAY_LINE = 'this is a preview of what shoppers see';
 
-export const ONBOARDING_STEPS = ['welcome', 'reach', 'pay', 'pickup', 'done'] as const;
+export const ONBOARDING_STEPS = ['welcome', 'reach', 'pay', 'pickup', 'stock', 'done'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const ONBOARDING_WELCOME = 'yay, welcome to the main course!';
@@ -236,6 +236,29 @@ export const PAY_PREF_LABELS: Record<PayPref, string> = {
   check: 'check',
   'set this up later': 'set this up later',
 };
+
+export const INVENTORY_WHERE_TITLE = 'where do you track inventory?';
+export const INVENTORY_WHERE_LINE = 'optional. items stay available unless you mark one as next batch coming.';
+export const INVENTORY_WHERE_SKIP = 'skip for now';
+export const PACK_TO_ORDER = "we don't track stock (pack to order)";
+export const INVENTORY_WHERE = [
+  'shopify',
+  'square',
+  'squarespace',
+  'spreadsheet',
+  PACK_TO_ORDER,
+] as const;
+export type InventoryWhere = (typeof INVENTORY_WHERE)[number];
+
+export function inventoryWhereFromChoice(raw: unknown): '' | InventoryWhere {
+  const value = String(raw ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!value) return '';
+  if ((INVENTORY_WHERE as readonly string[]).includes(value)) return value as InventoryWhere;
+  if (value === 'we dont track stock (pack to order)' || value === 'pack to order' || value === "we don't track stock") {
+    return PACK_TO_ORDER;
+  }
+  return '';
+}
 
 /** Map a stored value or an older label back to pay_pref. Anything else is dropped. */
 export function payPrefFromChoice(raw: string): '' | PayPref {
@@ -276,7 +299,8 @@ export function publicOnboarding(row: {
   pickup_note?: string;
   pickup_ok?: number;
   onboarding_done?: number;
-}): { reachVia: '' | 'text' | 'email'; reachEmail: string; payPref: '' | PayPref; payoutConnected: boolean; pickupNote: string; pickupOk: boolean; done: boolean } {
+  inventory_where?: string;
+}): { reachVia: '' | 'text' | 'email'; reachEmail: string; payPref: '' | PayPref; payoutConnected: boolean; pickupNote: string; pickupOk: boolean; inventoryWhere: '' | InventoryWhere; done: boolean } {
   const via = row.reach_via === 'text' || row.reach_via === 'email' ? row.reach_via : '';
   const pay = payPrefFromChoice(String(row.pay_pref || ''));
   return {
@@ -286,6 +310,7 @@ export function publicOnboarding(row: {
     payoutConnected: Number(row.payout_connected) === 1,
     pickupNote: String(row.pickup_note || ''),
     pickupOk: Number(row.pickup_ok) === 1,
+    inventoryWhere: inventoryWhereFromChoice(row.inventory_where),
     done: Number(row.onboarding_done) === 1,
   };
 }
@@ -744,6 +769,7 @@ export function cleanFarmProduct(raw: {
   unit?: unknown;
   photoKey?: unknown;
   sourceUrl?: unknown;
+  availability?: unknown;
 }): ListingProductInput & { sourceUrl: string } {
   const name = String(raw.name ?? '').trim().slice(0, 80);
   const unit = String(raw.unit ?? '').trim().toLowerCase().slice(0, 24);
@@ -755,11 +781,13 @@ export function cleanFarmProduct(raw: {
   }
   const cents = Number.isFinite(priceCents) && priceCents > 0 ? priceCents : 0;
   if (cents > 500_000) throw new Error('use a price between $0.50 and $5,000.');
-  return {
+  const next: ListingProductInput & { sourceUrl: string } = {
     name,
     unit,
     priceCents: cents > 0 && cents < 50 ? 0 : cents,
     photoKey: LISTING_PHOTO_KEYS.includes(photoKey as (typeof LISTING_PHOTO_KEYS)[number]) ? photoKey : 'placeholder',
     sourceUrl: String(raw.sourceUrl ?? '').trim().slice(0, 300),
   };
+  if (raw.availability != null) next.availability = parseAvailability(raw.availability);
+  return next;
 }

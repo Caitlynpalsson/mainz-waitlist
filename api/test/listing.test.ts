@@ -29,6 +29,8 @@ import {
   PAY_STEP_TITLE,
   onboardingQuestions,
   onboardingStep,
+  INVENTORY_WHERE_TITLE,
+  inventoryWhereFromChoice,
   payPrefForSave,
   payPrefFromChoice,
   payPrefLabel,
@@ -318,7 +320,11 @@ test('farm pages keep a short story and never promise a launch', () => {
 
 test('onboarding saves a preference and never shows a stored phone', () => {
   assert.equal(onboardingStep('pay'), 'pay');
+  assert.equal(onboardingStep('stock'), 'stock');
   assert.equal(onboardingStep('nope'), null);
+  assert.equal(INVENTORY_WHERE_TITLE, 'where do you track inventory?');
+  assert.equal(inventoryWhereFromChoice('spreadsheet'), 'spreadsheet');
+  assert.equal(publicOnboarding({}).inventoryWhere, '');
   assert.equal(ONBOARDING_WELCOME, 'yay, welcome to the main course!');
   const shown = publicOnboarding({
     reach_via: 'text',

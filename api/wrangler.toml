@@ -11,6 +11,7 @@ database_id = "00000000-0000-0000-0000-000000000001"
 migrations_dir = "migrations"
 
 # Close delivery runs every 15 minutes. A run confirms at its cutoff, or sooner from the admin button.
+# The same cron checks public store feeds. A failed check keeps the last known stock.
 [triggers]
 crons = ["*/15 * * * *"]
 

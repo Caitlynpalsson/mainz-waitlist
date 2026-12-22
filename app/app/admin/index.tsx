@@ -46,7 +46,7 @@ type StaffListing = {
   isSample: boolean;
   products: { name: string; priceStatus: string; needsUdafCheck: boolean }[];
   priceFixes?: { id: number; productName: string; priceCents: number }[];
-  onboarding?: { reachVia?: string; reachEmail?: string; payPref?: string; payoutConnected?: boolean; pickupOk?: boolean; pickupNote?: string; done?: boolean };
+  onboarding?: { reachVia?: string; reachEmail?: string; payPref?: string; payoutConnected?: boolean; pickupOk?: boolean; pickupNote?: string; inventoryWhere?: string; done?: boolean };
 };
 
 type RepAdmin = {
@@ -377,13 +377,14 @@ export default function AdminHome() {
                     <Text style={name}>{listing.farmName.toLowerCase()}{listing.isSample ? ' · sample' : ''}</Text>
                     <Text style={small}>{listing.statusLabel}{listing.denyReason ? ` · ${listing.denyReason}` : ''}{listing.denyNote ? ` · ${listing.denyNote}` : ''}{listing.changeNote ? ` · ${listing.changeNote}` : ''}{listing.approvedAt ? ` · ${listing.approvedAt.slice(0, 10)}` : ''}</Text>
                     <Text style={small}>{listing.path}</Text>
-                    {listing.onboarding?.reachVia || listing.onboarding?.payPref || listing.onboarding?.done ? (
+                    {listing.onboarding?.reachVia || listing.onboarding?.payPref || listing.onboarding?.inventoryWhere || listing.onboarding?.done ? (
                       <Text style={small}>
                         {[
                           listing.onboarding.reachVia ? `reach ${listing.onboarding.reachVia}${listing.onboarding.reachEmail ? ` ${listing.onboarding.reachEmail}` : ''}` : '',
                           listing.onboarding.payPref ? `pay ${payPrefLabel(listing.onboarding.payPref)}${listing.onboarding.payoutConnected ? ', bank connected' : ''}` : '',
                           listing.onboarding.pickupOk ? 'pickup looks right' : '',
                           listing.onboarding.pickupNote || '',
+                          listing.onboarding.inventoryWhere ? `stock ${listing.onboarding.inventoryWhere}` : '',
                           listing.onboarding.done ? 'onboarding done' : '',
                         ].filter(Boolean).join(' · ')}
                       </Text>

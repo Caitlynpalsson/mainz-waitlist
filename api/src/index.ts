@@ -1,7 +1,8 @@
 import { handleAdmin, isAdminRequest } from './admin';
 import { NEAR_MILES, haversineMiles, roundMiles, type LatLng } from './geo';
 import { HttpError, json } from './http';
-import { approvePublicListing, changePublicListing, denyPublicListing, fixPublicPrice, getPublicListing, getStaffShopperPreview, previewListingQuote, redeemStaffPreviewCode, saveOnboarding, savePublicListing, signOutStaffSession, staffSessionAllows } from './listingStore';
+import { approvePublicListing, changePublicListing, denyPublicListing, fixPublicPrice, getPublicListing, getStaffShopperPreview, previewListingQuote, redeemStaffPreviewCode, saveOnboarding, savePublicListing, setListingAvailability, signOutStaffSession, staffSessionAllows } from './listingStore';
+import { syncAllInventories } from './inventorySync';
 import { groupLines, isShopVisible, priceGroups, type Fulfillment, type IncomingItem, type Rates } from './orderMath';
 import { shopperCanSeeProduct, udafType } from './review';
 import { FARM_CUT_LINE, shopFlagsForUdafCheck, shopperHero } from './listing';
@@ -171,6 +172,7 @@ export default {
   },
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     ctx.waitUntil(closeDueRuns(env));
+    ctx.waitUntil(syncAllInventories(env));
   },
 };
 
@@ -253,6 +255,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (method === 'POST' && listingPickupTimes) return saveListingPickupTimes(env, listingPickupTimes[1], await readJson(request));
   const listingOnboarding = path.match(/^\/api\/listings\/([a-z0-9_]+)\/onboarding$/);
   if (method === 'POST' && listingOnboarding) return saveOnboarding(env, listingOnboarding[1], await readJson(request));
+  const listingAvailability = path.match(/^\/api\/listings\/([a-z0-9_]+)\/products\/(\d+)\/availability$/);
+  if (method === 'POST' && listingAvailability) return setListingAvailability(env, listingAvailability[1], Number(listingAvailability[2]), await readJson(request));
   const listingApprove = path.match(/^\/api\/listings\/([a-z0-9_]+)\/approve$/);
   if (method === 'POST' && listingApprove) return approvePublicListing(env, listingApprove[1]);
   const listingDeny = path.match(/^\/api\/listings\/([a-z0-9_]+)\/deny$/);
